@@ -12,14 +12,14 @@
  let owned={};
  try{owned=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(_){owned={};}
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(owned));}catch(_){}};
- const score=h=>(h.gen*100)+(Number(owned[h.name]?.stars||0)*18)+(h.rarity==='Legendary'?12:h.rarity==='Epic'?5:0);
+ const score=(h,mode)=>mode==='joiner'?(Number(owned[h.name]?.stars||0)*100)+(h.gen*3)+(h.rarity==='Legendary'?12:h.rarity==='Epic'?5:0):(h.gen*100)+(Number(owned[h.name]?.stars||0)*18)+(h.rarity==='Legendary'?12:h.rarity==='Epic'?5:0);
  const selected=()=>roster.filter(h=>owned[h.name]?.owned);
  const lineup=(mode)=>{
   const list=selected();
-  const chosen=['Infantry','Lancer','Marksman'].map(type=>list.filter(h=>h.type===type).sort((a,b)=>score(b)-score(a))[0]).filter(Boolean);
-  const extras=list.filter(h=>!chosen.includes(h)).sort((a,b)=>score(b)-score(a));
+  const chosen=['Infantry','Lancer','Marksman'].map(type=>list.filter(h=>h.type===type).sort((a,b)=>score(b,mode)-score(a,mode))[0]).filter(Boolean);
+  const extras=list.filter(h=>!chosen.includes(h)).sort((a,b)=>score(b,mode)-score(a,mode));
   while(chosen.length<3&&extras.length)chosen.push(extras.shift());
-  return chosen.slice(0,3).map(h=>({...h,score:score(h)}));
+  return chosen.slice(0,3).map(h=>({...h,score:score(h,mode)}));
  };
  const renderForm=(id,title,arr)=>{
   const el=$(id);if(!el)return;
