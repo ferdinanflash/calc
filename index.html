@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="3475 Tools">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 <div class="wrap">
@@ -106,6 +106,9 @@
       </button>
       <button class="menu-card dreamscape" onclick="openModal('dreamscapeMemoryModal')">
         <span class="menu-icon"><i class="bi bi-eye-fill"></i></span><span>Dreamscape Memory</span><small>Timed hidden-object scene practice</small>
+      </button>
+      <button class="menu-card hero-formation" onclick="openModal('heroFormationModal')">
+        <span class="menu-icon"><i class="bi bi-diagram-3-fill"></i></span><span>Hero Formation Planner</span><small>Build Rally &amp; Joiner lineups from your roster</small>
       </button>
       <button class="menu-card hero-hub" onclick="openModal('heroHubModal')">
         <span class="menu-icon"><i class="bi bi-person-badge-fill"></i></span><span>Hero Hub</span><small>Browse heroes by generation and troop type</small>
@@ -681,6 +684,37 @@
     </div>
   </div>
 
+  <!-- HERO FORMATION PLANNER -->
+  <div class="modal" id="heroFormationModal" aria-hidden="true">
+    <div class="modal-box modal-xl">
+      <button class="modal-close" onclick="closeModal('heroFormationModal')">×</button>
+      <div class="modal-title"><i class="bi bi-diagram-3-fill"></i> Hero Formation Planner</div>
+      <div class="modal-sub">Select the heroes you own and set their star levels. Build balanced Rally and Joiner formations from your available roster. Your roster is saved on this device.</div>
+      <div class="hf-toolbar">
+        <input id="hfSearch" type="search" placeholder="Search hero..." aria-label="Search hero">
+        <select id="hfGeneration" aria-label="Filter generation"><option value="all">All generations</option></select>
+        <select id="hfClass" aria-label="Filter troop type"><option value="all">All troop types</option><option>Infantry</option><option>Lancer</option><option>Marksman</option></select>
+        <button type="button" class="mini-btn" id="hfReset">Reset roster</button>
+      </div>
+      <div class="hf-summary" id="hfSummary" aria-live="polite"></div>
+      <div class="hf-layout">
+        <section class="hf-roster-panel">
+          <div class="hf-section-title">Your Hero Roster <span>Tap OWNED, then set stars</span></div>
+          <div class="hf-roster" id="hfRoster"></div>
+        </section>
+        <section class="hf-results">
+          <div class="hf-section-title">Recommended Formations <span>Auto-updates from your roster</span></div>
+          <div id="hfRally" class="hf-formation"></div>
+          <div id="hfJoiner" class="hf-formation"></div>
+          <p class="hf-note">Recommendations use owned heroes, star level and generation as a roster-strength estimate, with one hero from each troop type where available. They are planning suggestions, not guaranteed in-game battle rankings; hero expedition skills and matchup bonuses are not evaluated.</p>
+          <button type="button" class="mini-btn" id="hfCopy">Copy formations</button>
+          <span id="hfCopyStatus" class="hf-copy-status" role="status"></span>
+        </section>
+      </div>
+      <div class="source-note">Hero data follows the local State 3475 Hero Hub roster. Formation ratings are estimates for planning only.</div>
+    </div>
+  </div>
+
   <!-- HERO HUB LOCAL ROSTER -->
   <div class="modal" id="heroHubModal" aria-hidden="true">
     <div class="modal-box modal-xl">
@@ -832,6 +866,7 @@
 <script defer src="js/dreamscape-data.js?v=2"></script>
 <script defer src="js/dreamscape-memory.js?v=13"></script>
 <script defer src="js/hero-hub.js?v=4"></script>
+<script defer src="js/hero-formation.js?v=1"></script>
 <script defer src="js/main.js?v=9"></script>
 
 <script>
