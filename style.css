@@ -1219,3 +1219,5 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
 .hf-joiner-row .hf-score{font-size:.6rem}
 .hf-flag{display:inline-block;padding:2px 5px;border-radius:5px;background:rgba(45,212,191,.12);color:#99f6e4;font-size:.55rem}
 @media(max-width:760px){.hf-toolbar{grid-template-columns:1fr 1fr}.hf-toolbar input{grid-column:1/-1}}
+
+.hf-no-skill{grid-column:1/-1;color:var(--muted);font-size:.6rem;line-height:1.4;padding:4px 0}
