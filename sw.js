@@ -1,7 +1,7 @@
 /* Whiteout Survival 3475 Tools — Service Worker
  * Cache version: bump CACHE_VERSION when you deploy new assets.
  */
-const CACHE_VERSION = 'v79-hero-skills';
+const CACHE_VERSION = 'v80-hero-skills';
 const CACHE_NAME = `wos-3475-${CACHE_VERSION}`;
 
 // Core shell + assets needed offline
@@ -24,7 +24,7 @@ const PRECACHE = [
   './images/dreamscape/cropped/garden-s5-stage-5.jpg',
   './js/hero-hub.js?v=4',
   './js/hero-skill-data.js?v=1',
-  './js/hero-formation.js?v=2',
+  './js/hero-formation.js?v=3',
   './js/main.js?v=9',
   './js/building.js?v=12',
   './js/troops.js?v=10',
