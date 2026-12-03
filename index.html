@@ -689,29 +689,30 @@
     <div class="modal-box modal-xl">
       <button class="modal-close" onclick="closeModal('heroFormationModal')">×</button>
       <div class="modal-title"><i class="bi bi-diagram-3-fill"></i> Hero Formation Planner</div>
-      <div class="modal-sub">Select the heroes you own and set their star levels. Build balanced Rally and Joiner formations from your available roster. Your roster is saved on this device.</div>
+      <div class="modal-sub">Mark your owned heroes, set stars and actual Expedition skill levels. Compare Rally Captain skills and choose the correct first-slot Joiner skill for attack or defense. Your roster is saved on this device.</div>
       <div class="hf-toolbar">
         <input id="hfSearch" type="search" placeholder="Search hero..." aria-label="Search hero">
         <select id="hfGeneration" aria-label="Filter generation"><option value="all">All generations</option></select>
         <select id="hfClass" aria-label="Filter troop type"><option value="all">All troop types</option><option>Infantry</option><option>Lancer</option><option>Marksman</option></select>
+        <select id="hfMode" aria-label="Battle role"><option value="attack">Attack / Bear Hunt</option><option value="defense">Garrison Defense</option></select>
         <button type="button" class="mini-btn" id="hfReset">Reset roster</button>
       </div>
       <div class="hf-summary" id="hfSummary" aria-live="polite"></div>
       <div class="hf-layout">
         <section class="hf-roster-panel">
-          <div class="hf-section-title">Your Hero Roster <span>Tap OWNED, then set stars</span></div>
+          <div class="hf-section-title">Your Hero Roster <span>OWNED → stars → Expedition skill levels</span></div>
           <div class="hf-roster" id="hfRoster"></div>
         </section>
         <section class="hf-results">
-          <div class="hf-section-title">Recommended Formations <span>Auto-updates from your roster</span></div>
+          <div class="hf-section-title">Skill-aware Formations <span>Updates from your roster and battle role</span></div>
           <div id="hfRally" class="hf-formation"></div>
           <div id="hfJoiner" class="hf-formation"></div>
-          <p class="hf-note">Recommendations use owned heroes, star level and generation as a roster-strength estimate, with one hero from each troop type where available. They are planning suggestions, not guaranteed in-game battle rankings; hero expedition skills and matchup bonuses are not evaluated.</p>
+          <p class="hf-note">Captain recommendations use sourced Expedition stats where available and display all three Expedition skills. Joiner recommendations use only S1 of the first hero, rank by skill level and prefer steady effects for the selected role. Conditional effects are clearly marked.</p>
           <button type="button" class="mini-btn" id="hfCopy">Copy formations</button>
           <span id="hfCopyStatus" class="hf-copy-status" role="status"></span>
         </section>
       </div>
-      <div class="source-note">Hero data follows the local State 3475 Hero Hub roster. Formation ratings are estimates for planning only.</div>
+      <div class="source-note">Hero skills and Expedition stats: community-maintained whiteout-survival-data (MIT). Newer or unmatched heroes are not assigned invented skill values. <a href="https://github.com/chiefpansancolt/whiteout-survival-data" target="_blank" rel="noopener">Data source</a>. Unofficial fan-made tool; not affiliated with Century Games.</div>
     </div>
   </div>
 
@@ -866,7 +867,8 @@
 <script defer src="js/dreamscape-data.js?v=2"></script>
 <script defer src="js/dreamscape-memory.js?v=13"></script>
 <script defer src="js/hero-hub.js?v=4"></script>
-<script defer src="js/hero-formation.js?v=1"></script>
+<script defer src="js/hero-skill-data.js?v=1"></script>
+<script defer src="js/hero-formation.js?v=2"></script>
 <script defer src="js/main.js?v=9"></script>
 
 <script>
