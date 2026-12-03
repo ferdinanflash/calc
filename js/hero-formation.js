@@ -22,7 +22,7 @@
  const stateFor=h=>{const s=owned[h.name]||{};return {owned:!!s.owned,stars:Math.max(0,Math.min(5,Number(s.stars)||0)),skills:s.skills&&typeof s.skills==='object'?s.skills:{}};};
  const maxSkillLevel=(h,index,stars)=>{
   const sk=skillsFor(h)[index];
-  if(!sk)return Math.max(0,Math.min(5,stars));
+  if(!sk)return 0;
   return (sk.levels||[]).filter(x=>Number(x.starRequired)<=stars).reduce((m,x)=>Math.max(m,Number(x.level)||0),0);
  };
  const skillLevel=(h,index)=>{
@@ -94,7 +94,7 @@
    const controls=on?skills.length?skills.map((sk,i)=>{
     const max=maxSkillLevel(h,i,st.stars),value=skillLevel(h,i);
     return '<label class="hf-skill-row" title="'+esc(sk.description)+'"><span>S'+(i+1)+' · '+esc(sk.name)+'</span><select data-skill="'+esc(h.name)+'" data-index="'+i+'" '+(max===0?'disabled':'')+'>'+Array.from({length:max+1},(_,n)=>'<option value="'+n+'" '+(value===n?'selected':'')+'>'+(n===0?'Not set':'Lv '+n)+'</option>').join('')+'</select></label>';
-   }).join(''):'<label class="hf-skill-row"><span>S1 · Manual level (no source data)</span><select data-skill="'+esc(h.name)+'" data-index="0">'+Array.from({length:Math.max(1,Math.min(5,st.stars))+1},(_,n)=>'<option value="'+n+'" '+(skillLevel(h,0)===n?'selected':'')+'>'+(n===0?'Not set':'Lv '+n)+'</option>').join('')+'</select></label>':'';
+   }).join(''):'<small class="hf-no-skill">Skill data unavailable — excluded from automatic ranking.</small>':'';
    return '<div class="hf-hero '+(on?'owned':'')+'"><div><div class="hf-hero-name">'+esc(h.name)+'</div><div class="hf-hero-meta">Gen '+h.gen+' · '+h.type+' · '+h.rarity+(dataFor(h)?' · skill data':' · no skill data')+'</div></div><button type="button" class="hf-owned" data-own="'+esc(h.name)+'">'+(on?'✓ OWNED':'+ OWNED')+'</button>'+(on?'<label class="hf-stars">Stars<select data-star="'+esc(h.name)+'">'+[0,1,2,3,4,5].map(n=>'<option value="'+n+'" '+(st.stars===n?'selected':'')+'>'+n+'★</option>').join('')+'</select></label><div class="hf-skill-controls">'+controls+'</div>':'')+'</div>';
   }).join('');
   const count=selected().length;
