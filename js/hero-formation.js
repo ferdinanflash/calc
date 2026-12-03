@@ -17,6 +17,19 @@
  }catch(_){owned={};}
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(owned));}catch(_){ }};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const portraitSources={
+  Seigel:'https://gacha-data.com/assets/img/whiteout-survival/50059.webp',
+  Ursar:'https://gacha-data.com/assets/img/whiteout-survival/50060.webp',
+  Aisling:'https://gacha-data.com/assets/img/whiteout-survival/50061.webp',
+  Aiden:'https://gacha-data.com/assets/img/whiteout-survival/50062.webp',
+  Bertha:'https://gacha-data.com/assets/img/whiteout-survival/50063.webp',
+  Eleanor:'https://gacha-data.com/assets/img/whiteout-survival/50064.webp',
+  Jordan:'https://gacha-data.com/assets/img/whiteout-survival/50065.webp',
+  Nikola:'https://raw.githubusercontent.com/ferdinanflash/calc/refs/heads/main/images/%E8%8B%B1%E9%9B%84%E5%A4%B4%E5%83%8Ficon%EF%BC%8818%E4%BB%A3%E7%9F%9B%E5%85%B5%EF%BC%89.png',
+  Aisha:'https://gacha-data.com/assets/img/whiteout-survival/ds/_roster/hero_bustpic_50067.webp'
+ };
+ const portrait=h=>portraitSources[h.name]||'https://wostools.net/images/heroes/'+slug(h.name)+'.webp';
  const dataFor=h=>skillMap.get(h.name.toLowerCase())||null;
  const skillsFor=h=>dataFor(h)?.skills||[];
  const stateFor=h=>{const s=owned[h.name]||{};return {owned:!!s.owned,stars:Math.max(0,Math.min(5,Number(s.stars)||0)),skills:s.skills&&typeof s.skills==='object'?s.skills:{}};};
@@ -95,7 +108,7 @@
     const max=maxSkillLevel(h,i,st.stars),value=skillLevel(h,i);
     return '<label class="hf-skill-row" title="'+esc(sk.description)+'"><span>S'+(i+1)+' · '+esc(sk.name)+'</span><select data-skill="'+esc(h.name)+'" data-index="'+i+'" '+(max===0?'disabled':'')+'>'+Array.from({length:max+1},(_,n)=>'<option value="'+n+'" '+(value===n?'selected':'')+'>'+(n===0?'Not set':'Lv '+n)+'</option>').join('')+'</select></label>';
    }).join(''):'<small class="hf-no-skill">Skill data unavailable — excluded from automatic ranking.</small>':'';
-   return '<div class="hf-hero '+(on?'owned':'')+'"><div><div class="hf-hero-name">'+esc(h.name)+'</div><div class="hf-hero-meta">Gen '+h.gen+' · '+h.type+' · '+h.rarity+(dataFor(h)?' · skill data':' · no skill data')+'</div></div><button type="button" class="hf-owned" data-own="'+esc(h.name)+'">'+(on?'✓ OWNED':'+ OWNED')+'</button>'+(on?'<label class="hf-stars">Stars<select data-star="'+esc(h.name)+'">'+[0,1,2,3,4,5].map(n=>'<option value="'+n+'" '+(st.stars===n?'selected':'')+'>'+n+'★</option>').join('')+'</select></label><div class="hf-skill-controls">'+controls+'</div>':'')+'</div>';
+   return '<div class="hf-hero '+(on?'owned':'')+'"><img class="hf-portrait" src="'+portrait(h)+'" alt="'+esc(h.name)+'" loading="lazy" onerror="this.onerror=null;this.classList.add(\'hf-portrait-missing\');this.removeAttribute(\'src\')"><div class="hf-hero-copy"><div class="hf-hero-name">'+esc(h.name)+'</div><div class="hf-hero-meta">Gen '+h.gen+' · '+h.type+' · '+h.rarity+(dataFor(h)?' · skill data':' · no skill data')+'</div></div><button type="button" class="hf-owned" data-own="'+esc(h.name)+'">'+(on?'✓ OWNED':'+ OWNED')+'</button>'+(on?'<label class="hf-stars">Stars<select data-star="'+esc(h.name)+'">'+[0,1,2,3,4,5].map(n=>'<option value="'+n+'" '+(st.stars===n?'selected':'')+'>'+n+'★</option>').join('')+'</select></label><div class="hf-skill-controls">'+controls+'</div>':'')+'</div>';
   }).join('');
   const count=selected().length;
   $('hfSummary').textContent=count+' / '+roster.length+' heroes owned · '+['Infantry','Lancer','Marksman'].map(t=>t+': '+selected().filter(h=>h.type===t).length).join(' · ')+' · skill data: '+selected().filter(dataFor).length;
