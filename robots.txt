@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://calc.3475.web.id/sitemap.xml
