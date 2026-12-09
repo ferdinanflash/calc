@@ -28,7 +28,7 @@ function validCapture(c: Record<string, unknown>): boolean {
     "port30101PayloadBytes", "port30101ServerPayloadBytes", "port13321PayloadBytes",
     "candidateRecordCount", "msgpackFlows", "scannedOffsets", "fieldCounts",
     "records", "playerObservations", "allianceObservations", "parserVersion",
-    "safeMessagePackKeyCounts", "safeMessagePackMapShapes"
+    "safeMessagePackKeyCounts", "safeMessagePackMapShapes",\n    "playerProfileObservations", "allianceProfileObservations"
   ]);
   if (Object.keys(c).some((key) => !allowed.has(key))) return false;
   if (typeof c.fileName !== "string" || c.fileName.length > 180 || !/\.(pcap|cap)$/i.test(c.fileName)) return false;
@@ -53,6 +53,30 @@ function validCapture(c: Record<string, unknown>): boolean {
   if (!Array.isArray(c.records) || c.records.length > 1000) return false;
   if (!Array.isArray(c.playerObservations) || c.playerObservations.length > 2000) return false;
   if (!Array.isArray(c.allianceObservations) || c.allianceObservations.length > 500) return false;
+  if (c.playerProfileObservations != null && (!Array.isArray(c.playerProfileObservations) || c.playerProfileObservations.length > 2000)) return false;
+  if (c.allianceProfileObservations != null && (!Array.isArray(c.allianceProfileObservations) || c.allianceProfileObservations.length > 500)) return false;
+  const profileKeys = new Set(["state_id","player_uid","player_rank","hero_power","total_hero_power","furnace_level","source_field_names","source_offset"]);
+  for (const p of (c.playerProfileObservations || [])) {
+    if (!isObject(p) || Object.keys(p).some((key) => !profileKeys.has(key))) return false;
+    if (!Number.isSafeInteger(p.state_id) || !Number.isSafeInteger(p.player_uid) || Number(p.player_uid) <= 0) return false;
+    for (const key of ["player_rank","hero_power","total_hero_power","furnace_level"]) {
+      if (p[key] != null && (!Number.isSafeInteger(p[key]) || Number(p[key]) < 0)) return false;
+    }
+    if (["player_rank","hero_power","total_hero_power","furnace_level"].every((key) => p[key] == null)) return false;
+    if (p.source_field_names != null && (!Array.isArray(p.source_field_names) || p.source_field_names.length > 20 ||
+      !p.source_field_names.every((key) => typeof key === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key)))) return false;
+  }
+  const allianceProfileKeys = new Set(["state_id","alliance_tag","alliance_rank","alliance_power","source_field_names","source_offset"]);
+  for (const a of (c.allianceProfileObservations || [])) {
+    if (!isObject(a) || Object.keys(a).some((key) => !allianceProfileKeys.has(key))) return false;
+    if (!Number.isSafeInteger(a.state_id) || typeof a.alliance_tag !== "string" || a.alliance_tag.length < 1 || a.alliance_tag.length > 24) return false;
+    for (const key of ["alliance_rank","alliance_power"]) {
+      if (a[key] != null && (!Number.isSafeInteger(a[key]) || Number(a[key]) < 0)) return false;
+    }
+    if (a.alliance_rank == null && a.alliance_power == null) return false;
+    if (a.source_field_names != null && (!Array.isArray(a.source_field_names) || a.source_field_names.length > 20 ||
+      !a.source_field_names.every((key) => typeof key === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key)))) return false;
+  }
   const recordKeys = new Set([
     "record_fingerprint", "battlefield_id", "battle_type", "result", "side",
     "attacker_uid", "defender_uid", "attacker_state_id", "defender_state_id",
@@ -131,7 +155,13 @@ Deno.serve(async (req: Request) => {
   for (const capture of body.captures as Record<string, unknown>[]) {
     const { data, error } = await admin.rpc("wos_ingest_capture", { p_capture: capture });
     if (error) return reply(500, { error: "Database ingestion failed", detail: error.message });
-    imported.push(data);
+    const captureId = isObject(data) ? data.captureId : null;
+    const { data: profileData, error: profileError } = await admin.schema("wos_intelligence").rpc(
+      "ingest_profile_snapshots",
+      { p_capture_id: captureId, p_players: capture.playerProfileObservations || [], p_alliances: capture.allianceProfileObservations || [] }
+    );
+    if (profileError) return reply(500, { error: "Profile snapshot ingestion failed", detail: profileError.message });
+    imported.push({ ...data, ...(isObject(profileData) ? profileData : {}) });
   }
 
   return reply(200, {
