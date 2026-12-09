@@ -5,7 +5,7 @@ import argparse, getpass, hashlib, json, os, re, socket, struct, subprocess, sys
 from pathlib import Path
 import msgpack
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 EDGE_URL = "https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-intelligence-ingest"
 BATTLE_KEYS = ["battle_type","battlefield_id","result","side","atk_uid","def_uid","atk_kid","def_kid","atk_nickName","def_nickName","atk_abbr","def_abbr"]
 MAGICS = {b"\xd4\xc3\xb2\xa1":"<",b"\xa1\xb2\xc3\xd4":">",b"\x4d\x3c\xb2\xa1":"<",b"\xa1\xb2\x3c\x4d":">"}
@@ -76,8 +76,29 @@ def make_record_fingerprint(record):
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32], identity
 
 
+def flatten_safe(obj, prefix="", depth=0):
+    out = {}
+    if not isinstance(obj, dict) or depth > 4:
+        return out
+    for k, v in obj.items():
+        if not isinstance(k, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", k):
+            continue
+        if re.search(r"(token|auth|password|passwd|secret|cookie|credential|chat|message|session|ticket|signature|sign|private|phone|email)", k, re.I):
+            continue
+        path = prefix + "." + k if prefix else k
+        if isinstance(v, dict):
+            out.update(flatten_safe(v, path, depth + 1))
+        elif v is None or isinstance(v, (bool, int, float)):
+            out[path] = v
+        elif isinstance(v, str):
+            out[path] = v[:160]
+        elif isinstance(v, list):
+            out[path] = [x[:96] if isinstance(x, str) else x for x in v[:50] if x is None or isinstance(x, (str, int, float, bool))]
+    return out
+
+
 def scan(stream):
-    records=[]; seen=set(); maps=[]; map_seen=set()
+    records=[]; seen=set(); maps=[]; map_seen=set(); objects=[]; object_seen=set()
     counts={k:stream.count(k.encode()) for k in BATTLE_KEYS}
     key_counts={}; shape_counts={}; scanned=0
     sensitive_key=re.compile(r"(token|auth|password|passwd|secret|cookie|credential|chat|message|session|ticket|signature|sign|private|phone|email)",re.I)
@@ -96,6 +117,13 @@ def scan(stream):
                 shape="|".join(safe_keys)
                 shape_counts[shape]=shape_counts.get(shape,0)+1
             uid=obj.get("uid"); nick=obj.get("nickName")
+            markers = {"uid", "player", "from_uid", "mapobj_type", "build_type", "target_type", "targetid", "battlefield_id", "abbr", "nickName"}
+            if markers.intersection(obj.keys()):
+                fields = flatten_safe(obj)
+                fingerprint = hashlib.sha256(json.dumps(fields, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                if fields and fingerprint not in object_seen and len(objects) < 2000:
+                    object_seen.add(fingerprint)
+                    objects.append({"source_offset": off, "field_values": fields})
             if obj.get("mapobj_type")==1 and isinstance(uid,int) and uid>0 and isinstance(nick,str) and len(nick)<=96:
                 fp=(uid,nick)
                 if fp not in map_seen:
@@ -109,7 +137,7 @@ def scan(stream):
         except Exception: continue
     key_counts=dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250])
     shape_counts=dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80])
-    return records,maps,counts,scanned,key_counts,shape_counts
+    return records,maps,counts,scanned,key_counts,shape_counts,objects
 
 def make_entities(records,maps):
     players={}; alliances={}
@@ -125,18 +153,19 @@ def make_entities(records,maps):
     return list(players.values()),list(alliances.values())
 
 def analyze(path):
-    raw,packets,tp,tb,flows=read_pcap(path); records=[]; maps=[]; counts={}; key_counts={}; shape_counts={}; mpflows=scanned=server_bytes=0
+    raw,packets,tp,tb,flows=read_pcap(path); records=[]; maps=[]; objects=[]; counts={}; key_counts={}; shape_counts={}; mpflows=scanned=server_bytes=0
     for parts in flows.values():
         stream=reassemble(parts)
         if not stream: continue
-        server_bytes+=len(stream); rec,mp,cnt,n,keys,shapes=scan(stream)
+        server_bytes+=len(stream); rec,mp,cnt,n,keys,shapes,objs=scan(stream)
+        objects.extend(objs)
         for k,v in keys.items(): key_counts[k]=key_counts.get(k,0)+v
         for k,v in shapes.items(): shape_counts[k]=shape_counts.get(k,0)+v
         if rec: mpflows+=1
         records.extend(rec); maps.extend(mp); scanned+=n
         for k,v in cnt.items(): counts[k]=counts.get(k,0)+v
     players,alliances=make_entities(records,maps)
-    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"safeMessagePackKeyCounts":dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250]),"safeMessagePackMapShapes":dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80]),"records":records,"playerObservations":players,"allianceObservations":alliances,"playerProfileObservations":[],"allianceProfileObservations":[],"parserVersion":VERSION}
+    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"safeMessagePackKeyCounts":dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250]),"safeMessagePackMapShapes":dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80]),"records":records,"playerObservations":players,"allianceObservations":alliances,"playerProfileObservations":[],"allianceProfileObservations":[],"gameObjectObservations":objects,"parserVersion":VERSION}
 
 def load_saved_dpapi_token():
     """Load the current Windows user's DPAPI-protected ingestion credential."""
@@ -174,7 +203,10 @@ def main():
     if not args.no_ingest:
         token=os.environ.get("WOS_SERVICE_ROLE_JWT","").strip() or load_saved_dpapi_token() or getpass.getpass("Supabase service-role JWT (hidden input): ").strip()
         if not token: raise RuntimeError("No JWT supplied; JSON saved but not uploaded.")
-        body=json.dumps(payload,ensure_ascii=False,separators=(",",":")).encode()
+        ingest_payload = json.loads(json.dumps(payload))
+        for capture in ingest_payload["captures"]:
+            capture.pop("gameObjectObservations", None)
+        body=json.dumps(ingest_payload,ensure_ascii=False,separators=(",",":")).encode()
         if len(body)>4_800_000:
             raise RuntimeError("Sanitized payload exceeds the safe ingestion limit; shorten the capture session and retry.")
         req=urllib.request.Request(EDGE_URL,data=body,method="POST",headers={"Authorization":"Bearer "+token,"apikey":token,"Content-Type":"application/json","Accept":"application/json"})
