@@ -8,7 +8,7 @@
   var VERSION = "1.2.0";
   var SUPABASE_REST = "https://pwqkpeykjyujhnreleax.supabase.co/rest/v1";
   var SUPABASE_PUBLIC_KEY = "sb_publishable_5A9V83suqFzGiozuwEm5FA_yjk86Jbz";
-  var publicPlayers = [], publicAlliances = [];
+  var publicPlayers = [], publicPlayerAlliances = [], publicAlliances = [];
   var BATTLE_KEYS = [
     "battle_type", "battlefield_id", "result", "side",
     "atk_uid", "def_uid", "atk_kid", "def_kid",
@@ -398,14 +398,35 @@
     search = search.toLocaleLowerCase();
     var playerRoot = document.getElementById("wdiPublicPlayers");
     var allianceRoot = document.getElementById("wdiPublicAlliances");
+    function joined(value) { return Array.isArray(value) && value.length ? value.join(", ") : "—"; }
     var playerRows = publicPlayers.filter(function(p) {
-      return [p.nickname,p.player_uid,p.state_id,p.alliance_tag].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
+      return [
+        p.display_nickname, p.player_uid, p.state_id,
+        joined(p.nicknames), joined(p.observed_alliances),
+        joined(p.verified_aliases), joined(p.verified_alliances)
+      ].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
     }).map(function(p) {
-      var verified = Array.isArray(p.evidence_types) && p.evidence_types.indexOf("user_confirmed") >= 0;
-      var evidenceLabel = verified ? "User confirmed" : "Capture observation";
-      return '<tr><td>' + esc(p.nickname) + '</td><td><code>' + esc(p.player_uid) +
-        '</code></td><td>' + esc(p.state_id) + '</td><td>' + esc(p.alliance_tag) +
+      var aliases = joined(p.nicknames);
+      var alliances = joined(p.observed_alliances);
+      var verifiedAlliances = joined(p.verified_alliances);
+      var evidenceLabel = p.is_user_verified ? "User confirmed" : "Capture observation";
+      return '<tr><td><b>' + esc(p.display_nickname || "Unknown") + '</b>' +
+        (p.is_user_verified ? '<small class="wdi-cell-sub">Verified identity</small>' : '') +
+        '</td><td><code>' + esc(p.player_uid) + '</code></td><td>' + esc(p.state_id) +
+        '</td><td>' + esc(aliases) + '</td><td>' + esc(alliances) +
+        (verifiedAlliances !== "—" ? '<small class="wdi-cell-sub">Confirmed history: ' + esc(verifiedAlliances) + '</small>' : '') +
         '</td><td>' + esc(evidenceLabel) + '</td><td>' + fmt(p.evidence_count) + '</td></tr>';
+    }).join("");
+    var membershipRows = publicPlayerAlliances.filter(function(a) {
+      return [a.state_id, a.player_uid, a.alliance_tag].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
+    }).map(function(a) {
+      var labels = [];
+      if (a.is_observed) labels.push("Capture observation");
+      if (a.is_user_verified) labels.push("User confirmed");
+      return '<tr><td>' + esc(a.state_id) + '</td><td><code>' + esc(a.player_uid) +
+        '</code></td><td><b>' + esc(a.alliance_tag) + '</b></td><td>' +
+        esc(labels.join(" · ") || "—") + '</td><td>' + fmt(a.evidence_count) +
+        '</td><td>' + esc(a.first_seen || "—") + '</td><td>' + esc(a.last_seen || "—") + '</td></tr>';
     }).join("");
     var allianceRows = publicAlliances.filter(function(a) {
       return [a.state_id,a.alliance_tag].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
@@ -414,22 +435,25 @@
         '</b></td><td>' + fmt(a.evidence_count) + '</td></tr>';
     }).join("");
     if (playerRoot) playerRoot.innerHTML = playerRows
-      ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Nickname</th><th>UID</th><th>State</th><th>Alliance</th><th>Verification</th><th>Evidence count</th></tr></thead><tbody>' + playerRows + '</tbody></table></div>'
-      : '<div class="wdi-empty">Tidak ada pemain yang cocok dengan pencarian.</div>';
-    if (allianceRoot) allianceRoot.innerHTML = allianceRows
-      ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>Alliance</th><th>Evidence</th></tr></thead><tbody>' + allianceRows + '</tbody></table></div>'
-      : '<div class="wdi-empty">Tidak ada Alliance yang cocok dengan pencarian.</div>';
+      ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Display name</th><th>UID</th><th>State</th><th>Nicknames / aliases</th><th>Observed alliances</th><th>Identity</th><th>Evidence</th></tr></thead><tbody>' + playerRows + '</tbody></table></div>'
+      : '<div class="wdi-empty">Tidak ada identitas pemain yang cocok dengan pencarian.</div>';
+    if (allianceRoot) allianceRoot.innerHTML =
+      '<div class="wdi-subhead">Player alliance history <span class="wdi-inline-note">· observed or user-confirmed</span></div>' +
+      (membershipRows ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>UID</th><th>Alliance</th><th>Source</th><th>Evidence</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>' + membershipRows + '</tbody></table></div>' : '<div class="wdi-empty">Tidak ada riwayat Alliance yang cocok.</div>') +
+      '<div class="wdi-subhead">Alliance tags observed <span class="wdi-inline-note">· not full member rosters</span></div>' +
+      (allianceRows ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>Alliance tag</th><th>Evidence</th></tr></thead><tbody>' + allianceRows + '</tbody></table></div>' : '<div class="wdi-empty">Tidak ada tag Alliance yang cocok.</div>');
   }
 
   async function loadPublicData() {
     var status = document.getElementById("wdiPublicStatus");
     var button = document.getElementById("wdiLoadPublicData");
     if (button) button.disabled = true;
-    if (status) status.textContent = "Mengambil observasi publik dari Supabase…";
+    if (status) status.textContent = "Mengambil identitas ter-normalisasi dan riwayat Alliance dari Supabase…";
     try {
       var headers = { "apikey": SUPABASE_PUBLIC_KEY, "Accept": "application/json" };
       var urls = [
-        SUPABASE_REST + "/wos_public_players?select=state_id,player_uid,nickname,alliance_tag,evidence_count,evidence_types,first_seen,last_seen&order=state_id.asc,nickname.asc&limit=1000",
+        SUPABASE_REST + "/wos_public_player_profiles?select=state_id,player_uid,display_nickname,nicknames,observed_alliances,verified_aliases,verified_alliances,is_user_verified,evidence_count,first_seen,last_seen&order=state_id.asc,display_nickname.asc&limit=2000",
+        SUPABASE_REST + "/wos_public_player_alliances?select=state_id,player_uid,alliance_tag,is_observed,is_user_verified,evidence_count,first_seen,last_seen&order=state_id.asc,player_uid.asc,alliance_tag.asc&limit=4000",
         SUPABASE_REST + "/wos_public_alliances?select=state_id,alliance_tag,evidence_count,first_seen,last_seen&order=state_id.asc,alliance_tag.asc&limit=1000"
       ];
       var responses = await Promise.all(urls.map(function(url) {
@@ -439,12 +463,16 @@
         if (!responses[i].ok) throw new Error("Supabase REST HTTP " + responses[i].status);
       }
       publicPlayers = await responses[0].json();
-      publicAlliances = await responses[1].json();
+      publicPlayerAlliances = await responses[1].json();
+      publicAlliances = await responses[2].json();
       renderPublicExplorer();
       var search = document.getElementById("wdiPublicSearch");
       if (search) search.disabled = false;
+      var verifiedCount = publicPlayers.filter(function(p) { return p.is_user_verified; }).length;
       if (status) status.textContent = "Berhasil memuat " + fmt(publicPlayers.length) +
-        " observasi pemain dan " + fmt(publicAlliances.length) + " tag Alliance.";
+        " identitas pemain unik (" + fmt(verifiedCount) + " user-confirmed), " +
+        fmt(publicPlayerAlliances.length) + " relasi pemain–Alliance, dan " +
+        fmt(publicAlliances.length) + " tag Alliance.";
     } catch (error) {
       if (status) status.textContent = "Gagal memuat data publik: " +
         (error && error.message ? error.message : String(error));
