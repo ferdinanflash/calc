@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parse filtered WoS PCAP locally and optionally ingest sanitized observations."""
 from __future__ import annotations
-import argparse, getpass, hashlib, json, os, socket, struct, subprocess, sys, urllib.error, urllib.request
+import argparse, getpass, hashlib, json, os, re, socket, struct, subprocess, sys, urllib.error, urllib.request
 from pathlib import Path
 import msgpack
 
