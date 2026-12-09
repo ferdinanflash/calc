@@ -136,7 +136,7 @@ def analyze(path):
         records.extend(rec); maps.extend(mp); scanned+=n
         for k,v in cnt.items(): counts[k]=counts.get(k,0)+v
     players,alliances=make_entities(records,maps)
-    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"safeMessagePackKeyCounts":dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250]),"safeMessagePackMapShapes":dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80]),"records":records,"playerObservations":players,"allianceObservations":alliances,"parserVersion":VERSION}
+    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"safeMessagePackKeyCounts":dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250]),"safeMessagePackMapShapes":dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80]),"records":records,"playerObservations":players,"allianceObservations":alliances,"playerProfileObservations":[],"allianceProfileObservations":[],"parserVersion":VERSION}
 
 def load_saved_dpapi_token():
     """Load the current Windows user's DPAPI-protected ingestion credential."""
