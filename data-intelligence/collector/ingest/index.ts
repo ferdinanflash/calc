@@ -30,7 +30,7 @@ function validCapture(c: Record<string, unknown>): boolean {
     "records", "playerObservations", "allianceObservations", "parserVersion"
   ]);
   if (Object.keys(c).some((key) => !allowed.has(key))) return false;
-  if (typeof c.fileName !== "string" || c.fileName.length > 180 || !/\\.(pcap|cap)$/i.test(c.fileName)) return false;
+  if (typeof c.fileName !== "string" || c.fileName.length > 180 || !/\.(pcap|cap)$/i.test(c.fileName)) return false;
   if (typeof c.fileSha256 !== "string" || !/^[a-f0-9]{64}$/.test(c.fileSha256)) return false;
   if (c.parserVersion !== "1.2.0") return false;
   if (!Number.isSafeInteger(c.fileSize) || Number(c.fileSize) < 24) return false;
