@@ -106,7 +106,7 @@ begin
   on conflict (capture_id,observation_fingerprint) do nothing;
   get diagnostics v_alliances = row_count;
 
-  delete from public.wos_public_players;
+  delete from public.wos_public_players where true;
   insert into public.wos_public_players
     (state_id,player_uid,nickname,alliance_tag,evidence_count,evidence_types,first_seen,last_seen)
   select state_id,player_uid,nickname,alliance_tag,count(*)::integer,
@@ -114,7 +114,7 @@ begin
   from wos_intelligence.player_observations
   group by state_id,player_uid,nickname,alliance_tag;
 
-  delete from public.wos_public_alliances;
+  delete from public.wos_public_alliances where true;
   insert into public.wos_public_alliances
     (state_id,alliance_tag,evidence_count,first_seen,last_seen)
   select state_id,alliance_tag,count(*)::integer,min(observed_at),max(observed_at)
