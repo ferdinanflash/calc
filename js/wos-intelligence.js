@@ -545,7 +545,7 @@
       var verifier = Array.prototype.map.call(bytes, function(b) { return b.toString(16).padStart(2, "0"); }).join("");
       var digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
       var challenge = btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(digest))))
-        .replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+        .split("+").join("-").split("/").join("_").replace(/=+$/g, "");
       sessionStorage.setItem("wdi_oauth_pkce_verifier", verifier);
       var redirectTo = window.location.origin + window.location.pathname;
       var authorize = "https://pwqkpeykjyujhnreleax.supabase.co/auth/v1/authorize" +
