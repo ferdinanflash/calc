@@ -767,8 +767,8 @@
         </div>
         <div id="wdiPublicStatus" class="wdi-status" role="status" aria-live="polite">Data belum dimuat. Tekan Load Supabase untuk mengambil observasi publik.</div>
         <input id="wdiPublicSearch" class="wdi-public-search" type="search" placeholder="Cari nickname, UID, State, atau Alliance…" disabled>
-        <div class="wdi-subhead">Players</div><div id="wdiPublicPlayers"><div class="wdi-empty">Belum ada data.</div></div>
-        <div class="wdi-subhead">Alliances</div><div id="wdiPublicAlliances"><div class="wdi-empty">Belum ada data.</div></div>
+        <div class="wdi-subhead">Player observations</div><div id="wdiPublicPlayers"><div class="wdi-empty">Belum ada data.</div></div>
+        <div class="wdi-subhead">Alliance tag observations</div><div id="wdiPublicAlliances"><div class="wdi-empty">Belum ada data.</div></div>
       </div>
       <div class="wdi-protocol-grid">
         <div class="wdi-protocol-card">
@@ -920,12 +920,12 @@
 <script defer src="js/hero-skill-data.js?v=1"></script>
 <script defer src="js/hero-formation.js?v=4"></script>
 <script defer src="js/main.js?v=9"></script>
-<script defer src="js/wos-intelligence.js?v=5"></script>
+<script defer src="js/wos-intelligence.js?v=6"></script>
 
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=52').then(function (reg) {
+    navigator.serviceWorker.register('./sw.js?v=53').then(function (reg) {
       // Optional: prompt when new SW waiting
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing;
