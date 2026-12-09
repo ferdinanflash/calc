@@ -11,7 +11,14 @@ Two PCAPdroid captures were inspected:
 - `PCAPdroid_09_Dec_11_35_46.pcap`
 - `PCAPdroid_09_Dec_11_41_09.pcap`
 
-Both contain TCP communication with server port `30101`. Reassembled server-to-client payloads were approximately 224,523 bytes and 361,429 bytes respectively.
+Both contain TCP communication with server port `30101`.
+
+| Capture | Packets | TCP flows | Port 30101 payload (both directions) | Server → client payload | Heuristic candidate maps |
+|---|---:|---:|---:|---:|---:|
+| `11_35_46` | 1,569 | 76 | 229,633 bytes | 224,523 bytes | 17 deduplicated candidates |
+| `11_41_09` | 2,056 | 80 | 367,292 bytes | 361,429 bytes | 17 deduplicated candidates |
+
+The candidate count is deduplicated by the currently observed field fingerprint. It is not a count of confirmed unique battles.
 
 The payload includes MessagePack-compatible maps with recurring field names such as:
 
