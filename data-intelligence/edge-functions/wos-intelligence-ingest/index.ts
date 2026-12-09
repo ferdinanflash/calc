@@ -34,7 +34,7 @@ function validCapture(c: Record<string, unknown>): boolean {
   if (Object.keys(c).some((key) => !allowed.has(key))) return false;
   if (typeof c.fileName !== "string" || c.fileName.length > 180 || !/\.(pcap|cap)$/i.test(c.fileName)) return false;
   if (typeof c.fileSha256 !== "string" || !/^[a-f0-9]{64}$/.test(c.fileSha256)) return false;
-  if (!["1.2.0", "1.3.0", "1.4.0"].includes(String(c.parserVersion))) return false;
+  if (!["1.2.0", "1.3.0", "1.4.0", "1.5.0"].includes(String(c.parserVersion))) return false;
   if (!Number.isSafeInteger(c.fileSize) || Number(c.fileSize) < 24) return false;
   if (!Number.isSafeInteger(c.packets) || Number(c.packets) < 0) return false;
   if (!isObject(c.fieldCounts)) return false;
@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
   const allowedBody = new Set(["product", "parserVersion", "generatedAt", "privacy", "captures"]);
   if (Object.keys(body).some((key) => !allowedBody.has(key))) return reply(400, { error: "Unexpected request field" });
   if (body.product !== "State 3475 WoS Data Intelligence" ||
-      !["1.2.0", "1.3.0", "1.4.0"].includes(String(body.parserVersion))) {
+      !["1.2.0", "1.3.0", "1.4.0", "1.5.0"].includes(String(body.parserVersion))) {
     return reply(400, { error: "Unsupported product or parser version" });
   }
   if (!isObject(body.privacy) || body.privacy.rawPacketsStored !== false ||
