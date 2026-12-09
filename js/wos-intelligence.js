@@ -526,39 +526,72 @@
   }
 
 
+  function wdiSetSignedIn(message) {
+    var sync = document.getElementById("wdiApiSync"); if (sync) sync.disabled = !wdiAuthToken;
+    var logout = document.getElementById("wdiApiLogout"); if (logout) logout.disabled = !wdiAuthToken;
+    var login = document.getElementById("wdiApiLogin"); if (login) login.textContent = wdiAuthToken ? "Signed in with GitHub" : "Continue with GitHub";
+    var status = document.getElementById("wdiApiStatus");
+    if (status && message) status.textContent = message;
+  }
+
   async function wdiSignIn() {
-    var email = (document.getElementById("wdiAuthEmail") || {}).value || "";
-    var password = (document.getElementById("wdiAuthPassword") || {}).value || "";
     var status = document.getElementById("wdiApiStatus");
     var button = document.getElementById("wdiApiLogin");
-    if (!email.trim() || !password) { if (status) status.textContent = "Masukkan email dan password akun Supabase."; return; }
     if (button) button.disabled = true;
-    if (status) status.textContent = "Memverifikasi akun Supabase…";
+    if (status) status.textContent = "Mengarahkan ke GitHub untuk autentikasi Supabase…";
     try {
-      var response = await fetch("https://pwqkpeykjyujhnreleax.supabase.co/auth/v1/token?grant_type=password", {
-        method:"POST", headers:{ "apikey":SUPABASE_PUBLIC_KEY, "Content-Type":"application/json" },
-        body:JSON.stringify({ email:email.trim(), password:password })
+      var bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      var verifier = Array.prototype.map.call(bytes, function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+      var digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      var challenge = btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(digest))))
+        .replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+      sessionStorage.setItem("wdi_oauth_pkce_verifier", verifier);
+      var redirectTo = window.location.origin + window.location.pathname;
+      var authorize = "https://pwqkpeykjyujhnreleax.supabase.co/auth/v1/authorize" +
+        "?provider=github&redirect_to=" + encodeURIComponent(redirectTo) +
+        "&code_challenge=" + encodeURIComponent(challenge) + "&code_challenge_method=s256";
+      window.location.assign(authorize);
+    } catch (error) {
+      if (status) status.textContent = "Tidak dapat memulai login GitHub: " + (error && error.message ? error.message : String(error));
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function wdiHandleOAuthCallback() {
+    var params = new URLSearchParams(window.location.search);
+    var code = params.get("code");
+    if (!code) return;
+    var status = document.getElementById("wdiApiStatus");
+    if (status) status.textContent = "Menyelesaikan autentikasi GitHub…";
+    try {
+      var verifier = sessionStorage.getItem("wdi_oauth_pkce_verifier");
+      sessionStorage.removeItem("wdi_oauth_pkce_verifier");
+      if (!verifier) throw new Error("PKCE verifier tidak ditemukan. Silakan ulangi login GitHub.");
+      var response = await fetch("https://pwqkpeykjyujhnreleax.supabase.co/auth/v1/token?grant_type=pkce", {
+        method:"POST",
+        headers:{ "apikey":SUPABASE_PUBLIC_KEY, "Content-Type":"application/json" },
+        body:JSON.stringify({ auth_code:code, code_verifier:verifier })
       });
       var result = await response.json();
-      if (!response.ok || !result.access_token) throw new Error(result.msg || result.message || result.error_description || "Login gagal (HTTP " + response.status + ").");
+      if (!response.ok || !result.access_token) throw new Error(result.msg || result.message || result.error_description || "OAuth callback gagal (HTTP " + response.status + ").");
       wdiAuthToken = result.access_token;
-      var pass = document.getElementById("wdiAuthPassword"); if (pass) pass.value = "";
-      if (status) status.textContent = "Login berhasil. Kamu dapat menjalankan sinkronisasi.";
-      var sync = document.getElementById("wdiApiSync"); if (sync) sync.disabled = false;
-      var logout = document.getElementById("wdiApiLogout"); if (logout) logout.disabled = false;
-      if (button) button.textContent = "Signed in";
+      wdiSetSignedIn("Login GitHub berhasil melalui Supabase. Anda dapat menjalankan sinkronisasi.");
     } catch (error) {
       wdiAuthToken = null;
-      if (status) status.textContent = "Login gagal: " + (error && error.message ? error.message : String(error));
-    } finally { if (button) button.disabled = false; }
+      if (status) status.textContent = "Login GitHub gagal: " + (error && error.message ? error.message : String(error));
+      wdiSetSignedIn();
+    } finally {
+      params.delete("code");
+      params.delete("state");
+      var cleanUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
   }
 
   function wdiSignOut() {
     wdiAuthToken = null;
-    var sync = document.getElementById("wdiApiSync"); if (sync) sync.disabled = true;
-    var logout = document.getElementById("wdiApiLogout"); if (logout) logout.disabled = true;
-    var login = document.getElementById("wdiApiLogin"); if (login) login.textContent = "Sign in";
-    var status = document.getElementById("wdiApiStatus"); if (status) status.textContent = "Sesi dihapus dari memori browser.";
+    wdiSetSignedIn("Sesi login dihapus dari memori browser. Silakan login kembali jika ingin sinkronisasi.");
   }
 
   async function wdiSyncStats() {
@@ -604,6 +637,7 @@
     var apiSync = document.getElementById("wdiApiSync");
     var apiLogout = document.getElementById("wdiApiLogout");
     if (apiLogin) apiLogin.addEventListener("click", wdiSignIn);
+    wdiHandleOAuthCallback();
     if (apiSync) apiSync.addEventListener("click", wdiSyncStats);
     if (apiLogout) apiLogout.addEventListener("click", wdiSignOut);
     if (analyze) analyze.addEventListener("click", runAnalysis);
