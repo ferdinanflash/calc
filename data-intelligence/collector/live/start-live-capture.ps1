@@ -58,8 +58,26 @@ if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $resolvedOutput)) {
 }
 
 Write-Host "Capture complete. Starting local parse and secure Supabase ingestion..."
-& $pythonCmd.Source $worker --pcap $resolvedOutput
-if ($LASTEXITCODE -ne 0) {
-    throw "Local parsing or ingestion failed. The sanitized JSON is retained next to the PCAP for retry."
+$credentialSetup = Join-Path $PSScriptRoot "configure-ingestion-credential.ps1"
+$credentialPath = Join-Path $env:APPDATA "State3475WoS\service-role.dpapi"
+if (-not (Test-Path -LiteralPath $credentialPath)) {
+    Write-Host "One-time secure credential setup is required."
+    & $credentialSetup
+}
+$encryptedCredential = Get-Content -LiteralPath $credentialPath -Raw
+$secureCredential = ConvertTo-SecureString -String $encryptedCredential
+$credentialPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureCredential)
+try {
+    $env:WOS_SERVICE_ROLE_JWT = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($credentialPtr)
+    & $pythonCmd.Source $worker --pcap $resolvedOutput
+    if ($LASTEXITCODE -ne 0) {
+        throw "Local parsing or ingestion failed. The sanitized JSON is retained next to the PCAP for retry."
+    }
+}
+finally {
+    if ($credentialPtr -ne [IntPtr]::Zero) {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($credentialPtr)
+    }
+    $env:WOS_SERVICE_ROLE_JWT = $null
 }
 Write-Host "Live capture pipeline completed."
