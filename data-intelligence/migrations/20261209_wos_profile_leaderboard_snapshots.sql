@@ -111,3 +111,17 @@ end;
 $function$;
 revoke all on function wos_intelligence.ingest_profile_snapshots(uuid,jsonb,jsonb) from public, anon, authenticated;
 grant execute on function wos_intelligence.ingest_profile_snapshots(uuid,jsonb,jsonb) to service_role;
+
+-- Public RPC gateway; only service_role may execute it.
+create or replace function public.wos_ingest_profile_snapshots(
+  p_capture_id uuid,
+  p_players jsonb default '[]'::jsonb,
+  p_alliances jsonb default '[]'::jsonb
+) returns jsonb
+language sql
+set search_path = ''
+as $function$
+  select wos_intelligence.ingest_profile_snapshots(p_capture_id,p_players,p_alliances);
+$function$;
+revoke all on function public.wos_ingest_profile_snapshots(uuid,jsonb,jsonb) from public, anon, authenticated;
+grant execute on function public.wos_ingest_profile_snapshots(uuid,jsonb,jsonb) to service_role;
