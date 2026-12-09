@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parse filtered WoS PCAP locally and optionally ingest sanitized observations."""
 from __future__ import annotations
-import argparse, getpass, hashlib, json, socket, struct, sys, urllib.error, urllib.request
+import argparse, getpass, hashlib, json, os, socket, struct, sys, urllib.error, urllib.request
 from pathlib import Path
 import msgpack
 
@@ -124,7 +124,7 @@ def main():
     out=args.json_out or args.pcap.with_suffix(".analysis.json"); out.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
     print("Packets:",cap["packets"],"| candidate records:",cap["candidateRecordCount"],"| players:",len(cap["playerObservations"]),"| alliances:",len(cap["allianceObservations"])); print("Sanitized JSON:",out); print("Raw PCAP stays local; port 13321 is never decoded.")
     if not args.no_ingest:
-        token=getpass.getpass("Supabase service-role JWT (hidden input): ").strip()
+        token=os.environ.get("WOS_SERVICE_ROLE_JWT","").strip() or getpass.getpass("Supabase service-role JWT (hidden input): ").strip()
         if not token: raise RuntimeError("No JWT supplied; JSON saved but not uploaded.")
         body=json.dumps(payload,ensure_ascii=False,separators=(",",":")).encode()
         req=urllib.request.Request(EDGE_URL,data=body,method="POST",headers={"Authorization":"Bearer "+token,"apikey":token,"Content-Type":"application/json","Accept":"application/json"})
