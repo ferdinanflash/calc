@@ -51,7 +51,9 @@ def read_pcap(path):
         sip,sp,dip,dp,seq,payload=x
         if sp!=30101 and dp!=30101: continue
         target_packets+=1; target_bytes+=len(payload)
-        if sp==30101 and payload: flows.setdefault((sip,sp,dip,dp),[]).append((seq,payload))
+        flow_key=(sip,sp,dip,dp)
+        flows.setdefault(flow_key,[])
+        if sp==30101 and payload: flows[flow_key].append((seq,payload))
     return data,packets,target_packets,target_bytes,flows
 
 def reassemble(parts):
