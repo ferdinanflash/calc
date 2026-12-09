@@ -96,3 +96,43 @@ revoke all on all tables in schema wos_intelligence from public, anon, authentic
 grant select, insert, update, delete on all tables in schema wos_intelligence to service_role;
 alter default privileges in schema wos_intelligence
   grant select, insert, update, delete on tables to service_role;
+
+
+-- Sanitized public read-only projection for the static CALC frontend.
+-- Only observed game identity fields are published; no capture IDs or packet offsets.
+create table if not exists public.wos_public_players (
+  id uuid primary key default gen_random_uuid(),
+  state_id integer,
+  player_uid bigint not null,
+  nickname text,
+  alliance_tag text,
+  evidence_count integer not null default 1 check (evidence_count > 0),
+  evidence_types text[] not null default '{}',
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now()
+);
+create unique index if not exists wos_public_players_identity_uidx
+  on public.wos_public_players
+  (coalesce(state_id,-1), player_uid, coalesce(nickname,''), coalesce(alliance_tag,''));
+create index if not exists wos_public_players_search_idx
+  on public.wos_public_players (state_id, alliance_tag, nickname);
+
+create table if not exists public.wos_public_alliances (
+  id uuid primary key default gen_random_uuid(),
+  state_id integer not null,
+  alliance_tag text not null,
+  evidence_count integer not null default 1 check (evidence_count > 0),
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  unique (state_id, alliance_tag)
+);
+
+alter table public.wos_public_players enable row level security;
+alter table public.wos_public_alliances enable row level security;
+create policy "Public can read WoS player observations"
+  on public.wos_public_players for select to anon, authenticated using (true);
+create policy "Public can read WoS alliance observations"
+  on public.wos_public_alliances for select to anon, authenticated using (true);
+revoke all on table public.wos_public_players, public.wos_public_alliances from public, anon, authenticated;
+grant select on table public.wos_public_players, public.wos_public_alliances to anon, authenticated;
+grant select, insert, update, delete on table public.wos_public_players, public.wos_public_alliances to service_role;
