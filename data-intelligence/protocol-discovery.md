@@ -2,7 +2,7 @@
 
 Pilot scope: State 3475  
 Frontend: CALC / GitHub Pages  
-Parser: browser-local PCAP analyzer v1.0.0
+Parser: browser-local PCAP analyzer v1.1.0
 
 ## Evidence reviewed
 
@@ -63,7 +63,7 @@ The captures do **not** prove availability of:
 
 The current analyzer does not claim to extract those datasets. It is an evidence tool for the first protocol-discovery stage.
 
-PCAPNG is not supported by parser v1.0.0; export classic PCAP from PCAPdroid.
+PCAPNG is not supported by parser v1.1.0; export classic PCAP from PCAPdroid.
 
 ## Database
 
