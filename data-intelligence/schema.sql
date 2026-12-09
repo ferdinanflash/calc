@@ -54,3 +54,45 @@ revoke all on all tables in schema wos_intelligence from public, anon, authentic
 grant select, insert, update, delete on all tables in schema wos_intelligence to service_role;
 alter default privileges in schema wos_intelligence
   grant select, insert, update, delete on tables to service_role;
+
+
+-- Limited identity evidence extracted from parsed game maps.
+-- These are observations, not canonical profiles or complete alliance rosters.
+create table if not exists wos_intelligence.player_observations (
+  id uuid primary key default gen_random_uuid(),
+  capture_id uuid not null references wos_intelligence.capture_sessions(id) on delete cascade,
+  state_id integer,
+  player_uid bigint not null,
+  nickname text,
+  alliance_tag text,
+  evidence_type text not null check (evidence_type in ('battle_participant','map_object')),
+  source_offset bigint,
+  observed_at timestamptz not null default now(),
+  observation_fingerprint text not null,
+  unique (capture_id, observation_fingerprint)
+);
+create index if not exists player_observations_uid_idx
+  on wos_intelligence.player_observations (player_uid, state_id);
+create index if not exists player_observations_alliance_idx
+  on wos_intelligence.player_observations (state_id, alliance_tag);
+
+create table if not exists wos_intelligence.alliance_observations (
+  id uuid primary key default gen_random_uuid(),
+  capture_id uuid not null references wos_intelligence.capture_sessions(id) on delete cascade,
+  state_id integer not null,
+  alliance_tag text not null,
+  evidence_type text not null default 'battle_participant',
+  source_offset bigint,
+  observed_at timestamptz not null default now(),
+  observation_fingerprint text not null,
+  unique (capture_id, observation_fingerprint)
+);
+create index if not exists alliance_observations_state_idx
+  on wos_intelligence.alliance_observations (state_id, alliance_tag);
+
+alter table wos_intelligence.player_observations enable row level security;
+alter table wos_intelligence.alliance_observations enable row level security;
+revoke all on all tables in schema wos_intelligence from public, anon, authenticated;
+grant select, insert, update, delete on all tables in schema wos_intelligence to service_role;
+alter default privileges in schema wos_intelligence
+  grant select, insert, update, delete on tables to service_role;
