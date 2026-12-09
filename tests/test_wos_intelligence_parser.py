@@ -35,7 +35,15 @@ class ParserSmokeTest(unittest.TestCase):
             "atk_nickName": "Alpha", "def_nickName": "Bravo",
             "atk_abbr": "IDN", "def_abbr": "ARX"
         }
-        stream = msgpack.packb(battle, use_bin_type=True)
+        leaderboard = {
+            "rank": 4, "player_uid": 303, "nickname": "Gamma",
+            "hero_power": 1234567, "total_hero_power": 7654321,
+            "alliance_tag": "XYZ", "state_id": 3475
+        }
+        private_map = {"auth_token": "never-export", "session_id": "never-export", "rank": 1}
+        stream = (msgpack.packb(battle, use_bin_type=True) +
+                  msgpack.packb(leaderboard, use_bin_type=True) +
+                  msgpack.packb(private_map, use_bin_type=True))
         packets = [
             tcp_packet(30101, 41000, 1000, stream),
             tcp_packet(41000, 30101, 2000, b"client-request"),
@@ -51,6 +59,10 @@ class ParserSmokeTest(unittest.TestCase):
         self.assertEqual(result["tcpFlowCount"], 2)
         self.assertEqual(result["port13321PayloadBytes"], 0)
         self.assertTrue(result["records"][0]["record_fingerprint"])
+        self.assertGreater(result["safeMessagePackKeyCounts"].get("hero_power", 0), 0)
+        self.assertGreater(result["safeMessagePackKeyCounts"].get("total_hero_power", 0), 0)
+        self.assertNotIn("auth_token", result["safeMessagePackKeyCounts"])
+        self.assertNotIn("session_id", result["safeMessagePackKeyCounts"])
         self.assertEqual({p["player_uid"] for p in result["playerObservations"]}, {101, 202})
 
 if __name__ == "__main__":
