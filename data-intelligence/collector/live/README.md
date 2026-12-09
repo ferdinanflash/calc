@@ -5,7 +5,7 @@ This Windows bridge uses PCAPdroid TCP Exporter and writes only IPv4/TCP packets
 ## Requirements
 
 - Windows PC and Android phone on the same trusted LAN/Wi-Fi.
-- Python 3, Android Platform Tools (`adb`), and PCAPdroid.
+- Python 3, Android Platform Tools (`adb`), and PCAPdroid 1.8.6 or newer (TCP Exporter support).
 - USB debugging enabled and phone authorized by ADB.
 - Allow inbound TCP 5124 in Windows Firewall for the private network only.
 
