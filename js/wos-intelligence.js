@@ -651,8 +651,10 @@
       wdiMetric("Fresh resources", freshCount) +
       wdiMetric("Alliance members", allianceMemberTotal) +
       wdiMetric("Personal Power entries", personalRows.length) +
-      '</div>';
-    html += wdiSection("Player profile · UID 144877615",
+      wdiMetric("Expedition profiles", result.expeditionCount || 0) +
+      '</div>' +
+      '<p class="wdi-note">ID mapping: TAL Game ID = Whiteout Stats chief_id/fid. The API uid is a separate internal identifier and must not be used as the in-game ID.</p>';
+    html += wdiSection("Player profile · Internal UID 144877615",
       '<div class="wdi-stat-grid">' +
       wdiMetric("Nickname", player.nick_name) + wdiMetric("Chief ID", player.chief_id || player.fid) +
       wdiMetric("Power", player.power) + wdiMetric("Furnace", player.furnace_level) +
@@ -687,8 +689,8 @@
           wdiMetric("Alliance power", alliance.power) + wdiMetric("Power rank", alliance.power_rank) +
           wdiMetric("Leader", alliance.leader_name) + wdiMetric("Roster received", members.length || wrap.member_count) +
           '</div>' +
-          wdiRowsTable(["Player","Power","Furnace","Alliance rank","UID"], members.slice(0,20).map(function(m){
-            return [m.nick_name, m.power, m.furnace_level, m.alliance_rank_label || m.alliance_rank, m.uid];
+          wdiRowsTable(["Player","Game ID (Chief ID)","Internal UID","Power","Furnace","Alliance rank"], members.slice(0,20).map(function(m){
+            return [m.nick_name, m.chief_id || m.fid, m.uid, m.power, m.furnace_level, m.alliance_rank_label || m.alliance_rank];
           })));
       });
     } else {
@@ -701,8 +703,8 @@
       wdiMetric("Alliance count", state.alliance_count) + wdiMetric("Power rank", state.power_rank) +
       wdiMetric("Activity rank", state.activity_rank) + '</div>');
     html += wdiSection("Personal Power · Top " + personalRows.length,
-      wdiRowsTable(["Rank","Player","Power"], personalRows.slice(0,10).map(function(r){
-        return [r.rank, r.nick_name, r.score];
+      wdiRowsTable(["Rank","Player","Game ID (Chief ID)","Internal UID","Power"], personalRows.slice(0,10).map(function(r){
+        return [r.rank, r.nick_name, r.chief_id, r.uid, r.score];
       })));
     html += wdiSection("Alliance Power · Top " + allianceRows.length,
       wdiRowsTable(["Rank","Alliance","Power"], allianceRows.slice(0,10).map(function(r){
