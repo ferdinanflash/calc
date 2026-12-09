@@ -5,7 +5,7 @@ import argparse, getpass, hashlib, json, os, re, socket, struct, subprocess, sys
 from pathlib import Path
 import msgpack
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 EDGE_URL = "https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-intelligence-ingest"
 BATTLE_KEYS = ["battle_type","battlefield_id","result","side","atk_uid","def_uid","atk_kid","def_kid","atk_nickName","def_nickName","atk_abbr","def_abbr"]
 MAGICS = {b"\xd4\xc3\xb2\xa1":"<",b"\xa1\xb2\xc3\xd4":">",b"\x4d\x3c\xb2\xa1":"<",b"\xa1\xb2\x3c\x4d":">"}
@@ -68,6 +68,14 @@ def reassemble(parts):
         else: out.extend((b"\0",b)); end=seq+len(b)
     return b"".join(out)
 
+def make_record_fingerprint(record):
+    # Stable event identity excludes mutable nicknames and alliance labels.
+    fields = ("battlefield_id","battle_type","result","side",
+              "attacker_state_id","attacker_uid","defender_state_id","defender_uid")
+    identity = "|".join("~" if record.get(k) is None else str(record.get(k)) for k in fields)
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32], identity
+
+
 def scan(stream):
     records=[]; seen=set(); maps=[]; map_seen=set()
     counts={k:stream.count(k.encode()) for k in BATTLE_KEYS}
@@ -96,8 +104,7 @@ def scan(stream):
             if len(coverage)<6 or "battle_type" not in obj or "result" not in obj or not ("atk_uid" in obj or "def_uid" in obj): continue
             def safe(v): return v if v is None or isinstance(v,(str,int,float,bool)) else None
             r={"battlefield_id":safe(obj.get("battlefield_id")),"battle_type":safe(obj.get("battle_type")),"result":safe(obj.get("result")),"side":safe(obj.get("side")),"attacker_uid":safe(obj.get("atk_uid")),"defender_uid":safe(obj.get("def_uid")),"attacker_state_id":safe(obj.get("atk_kid")),"defender_state_id":safe(obj.get("def_kid")),"attacker_nickname":safe(obj.get("atk_nickName")),"defender_nickname":safe(obj.get("def_nickName")),"attacker_alliance":safe(obj.get("atk_abbr")),"defender_alliance":safe(obj.get("def_abbr")),"field_coverage":coverage,"source_offset":off}
-            fp="|".join(str(r.get(k) or "") for k in ("battlefield_id","battle_type","result","side","attacker_uid","defender_uid","attacker_alliance","defender_alliance"))
-            r["record_fingerprint"]=hashlib.sha256(fp.encode()).hexdigest()[:32]
+            r["record_fingerprint"], fp = make_record_fingerprint(r)
             if fp not in seen: seen.add(fp); records.append(r)
         except Exception: continue
     key_counts=dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250])
