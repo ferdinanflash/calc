@@ -2,7 +2,7 @@
 
 Pilot scope: State 3475  
 Frontend: CALC / GitHub Pages  
-Parser: browser-local PCAP analyzer v1.1.0
+Parser: browser-local PCAP analyzer v1.2.0
 
 ## Evidence reviewed
 
@@ -63,7 +63,7 @@ The captures do **not** prove availability of:
 
 The current analyzer does not claim to extract those datasets. It is an evidence tool for the first protocol-discovery stage.
 
-PCAPNG is not supported by parser v1.1.0; export classic PCAP from PCAPdroid.
+PCAPNG is not supported by parser v1.2.0; export classic PCAP from PCAPdroid.
 
 ## Database
 
@@ -73,4 +73,4 @@ All four tables are in the private `wos_intelligence` schema. RLS is enabled; da
 
 A sanitized public read-only projection is now available through `public.wos_public_players` and `public.wos_public_alliances`. RLS allows SELECT only; direct INSERT/UPDATE access for `anon` and `authenticated` is revoked. The CALC module reads these tables using the Supabase publishable key. Future ingestion must update the private evidence tables and then refresh these projections through a server-side process.
 
-Secure authenticated ingestion remains a separate future step. Do not place a Supabase service-role/secret key in this static GitHub Pages frontend.
+Secure ingestion is now implemented as the Supabase Edge Function `wos-intelligence-ingest` (JWT verification enabled). It accepts only validated parsed capture JSON, requires a service-role JWT, and calls the restricted `public.wos_ingest_capture(jsonb)` database function. The publishable key in the website is read-only and cannot invoke ingestion. Do not place the service-role key in the website. Do not place a Supabase service-role/secret key in this static GitHub Pages frontend.
