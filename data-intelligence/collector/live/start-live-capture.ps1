@@ -8,17 +8,27 @@ param(
 
 $ErrorActionPreference = "Stop"
 $receiver = Join-Path $PSScriptRoot "pcap_tcp_receiver.py"
-if (-not (Test-Path $receiver)) { throw "Receiver script not found: $receiver" }
+$worker = Join-Path $PSScriptRoot "parse_and_ingest.py"
+$requirements = Join-Path $PSScriptRoot "requirements.txt"
+if (-not (Test-Path $receiver) -or -not (Test-Path $worker)) { throw "Collector or parser worker script is missing." }
 $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
 if (-not $pythonCmd) { throw "Python 3 is required and must be on PATH." }
 $adbCmd = Get-Command adb -ErrorAction SilentlyContinue
 if (-not $adbCmd) { throw "ADB not found. Install Android platform-tools and add adb to PATH." }
 
+& $pythonCmd.Source -c "import msgpack" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Installing the pinned local parser dependency..."
+    & $pythonCmd.Source -m pip install -r $requirements
+    if ($LASTEXITCODE -ne 0) { throw "Could not install parser dependency." }
+}
+
 $resolvedOutput = [System.IO.Path]::GetFullPath($OutputPath)
 $outputDir = Split-Path $resolvedOutput -Parent
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 $logPath = Join-Path $outputDir "pcap-receiver.log"
-$receiverArgs = @("`"$receiver`"", "--host", "0.0.0.0", "--port", "$CollectorPort", "--output", "`"$resolvedOutput`"", "--idle-timeout", "0", "--max-mb", "128") -join " "
+$q = [char]34
+$receiverArgs = "$q$receiver$q --host 0.0.0.0 --port $CollectorPort --output $q$resolvedOutput$q --idle-timeout 0 --max-mb 128"
 $proc = Start-Process -FilePath $pythonCmd.Source -ArgumentList $receiverArgs -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $logPath -RedirectStandardError ($logPath + ".err")
 Start-Sleep -Seconds 2
 if ($proc.HasExited) {
@@ -36,6 +46,20 @@ if ($LASTEXITCODE -ne 0) {
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     throw "Could not send the capture command to PCAPdroid."
 }
-Write-Host "Capture requested. Stop it from PCAPdroid when finished."
-Write-Host "The receiver finalizes the capture after PCAPdroid disconnects."
-Write-Host "Only IPv4/TCP port 30101 packets are written; all other packets are discarded."
+
+Write-Host "Capture is active. Stop it from PCAPdroid when finished."
+Write-Host "Waiting for PCAPdroid to disconnect and finalize the filtered capture..."
+Wait-Process -Id $proc.Id
+$proc.Refresh()
+if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $resolvedOutput)) {
+    Get-Content $logPath -ErrorAction SilentlyContinue
+    Get-Content ($logPath + ".err") -ErrorAction SilentlyContinue
+    throw "Capture receiver did not produce a valid filtered PCAP."
+}
+
+Write-Host "Capture complete. Starting local parse and secure Supabase ingestion..."
+& $pythonCmd.Source $worker --pcap $resolvedOutput
+if ($LASTEXITCODE -ne 0) {
+    throw "Local parsing or ingestion failed. The sanitized JSON is retained next to the PCAP for retry."
+}
+Write-Host "Live capture pipeline completed."
