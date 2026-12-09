@@ -1,6 +1,6 @@
 # Live PCAPdroid collector — State 3475
 
-This Windows pipeline uses PCAPdroid TCP Exporter, persists only IPv4/TCP packets involving port 30101, parses them locally, and can send only sanitized observations to the existing Supabase ingestion endpoint. Other packets are discarded before disk write, including TCP/13321.
+This Windows pipeline uses PCAPdroid TCP Exporter. It persists only IPv4/TCP packets involving port 30101, parses those locally, and can send sanitized observations to the existing Supabase ingestion endpoint. TCP/13321 is measured in memory only; its payload is never persisted, decoded, or uploaded.
 
 ## Requirements
 
@@ -23,25 +23,28 @@ From the repository root in PowerShell:
 .\data-intelligence\collector\live\start-live-capture.ps1 -CollectorHost 192.168.1.20
 ~~~
 
-The script installs the pinned Python parser dependency if missing, starts the filtered receiver, and requests capture for com.gof.global. Approve the capture request on the phone if prompted. Use WoS normally, then stop capture in PCAPdroid.
+Replace the example IP with the PC's current LAN IPv4 address. The script starts the receiver and requests capture for `com.gof.global`. Approve the capture request on the phone if prompted. Use WoS normally, then stop capture in PCAPdroid.
 
-After PCAPdroid disconnects, the receiver closes the filtered PCAP and the local worker:
-1. Parses only port 30101 TCP server-to-client payloads.
-2. Builds a sanitized JSON file next to the PCAP (*.analysis.json).
-3. On first run only, prompts for the Supabase legacy service_role JWT using hidden input and stores it encrypted with Windows DPAPI under the current Windows user profile.
-4. Posts validated observations to wos-intelligence-ingest. Later runs reuse the DPAPI-protected credential without prompting.
+After PCAPdroid disconnects:
+1. Only packets involving TCP/30101 are written to the filtered PCAP.
+2. TCP/13321 packet counts and payload-byte counts are measured in memory, split by source/destination port direction. No 13321 payload bytes are written to disk.
+3. A metadata-only `*.traffic-summary.json` file is written next to the PCAP.
+4. The local parser processes TCP/30101 and creates a sanitized `*.analysis.json`.
+5. The parser may upload only validated observations to `wos-intelligence-ingest`.
 
-The credential is never stored in plaintext, browser code, or the repository. It can be reset by deleting the local DPAPI file and rerunning the pipeline. Re-importing the same PCAP SHA-256 replaces that capture's observations instead of duplicating them.
+The existing DPAPI-protected credential is reused by the automatic pipeline. Do not paste credentials into chat or put them in the repository.
 
 ## Data minimization and limitations
 
 - Only classic PCAP IPv4/TCP packets involving port 30101 are persisted.
-- Port 13321, other ports, UDP, DNS, and unrelated traffic are discarded by the receiver.
+- TCP/13321 payload is discarded immediately after its packet metadata is counted. It is not decoded, decrypted, logged, stored, or uploaded.
+- The traffic summary contains counters only; it does not contain IP addresses, packet payload, tokens, cookies, credentials, session data, or chat.
 - The parser reads only server-to-client TCP/30101 payloads. It does not decrypt TLS or inspect credentials/chat.
-- Raw PCAP remains local; only parsed observations are uploaded.
-- Filtered PCAP still contains protocol payload from port 30101; do not publish it.
+- Filtered PCAP still contains protocol payload from port 30101; keep it local and do not publish it.
+- Counters for port 13321 only establish whether traffic exists. They do not establish that leaderboard or Hero Power fields are present.
+- If the relevant game data is encrypted or compressed, do not attempt broad decryption or export. Any later parser must first demonstrate a narrowly scoped, locally filtered game-data structure before extracting allowlisted fields.
 - Current evidence supports player identity observations and Alliance tags, not complete player profiles, power values, or full Alliance rosters.
-- This is automatic collection of data observed while using an authorized game client, not direct access to private game APIs or an authentication bypass.
+- This is collection of traffic observed while using an authorized game client, not direct access to private game APIs or an authentication bypass.
 
 ## Manual parse only
 
