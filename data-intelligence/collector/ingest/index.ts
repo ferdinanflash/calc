@@ -30,7 +30,7 @@ function validCapture(c: Record<string, unknown>): boolean {
     "records", "playerObservations", "allianceObservations", "parserVersion"
   ]);
   if (Object.keys(c).some((key) => !allowed.has(key))) return false;
-  if (typeof c.fileName !== "string" || c.fileName.length > 180) return false;
+  if (typeof c.fileName !== "string" || c.fileName.length > 180 || !/\\.(pcap|cap)$/i.test(c.fileName)) return false;
   if (typeof c.fileSha256 !== "string" || !/^[a-f0-9]{64}$/.test(c.fileSha256)) return false;
   if (c.parserVersion !== "1.2.0") return false;
   if (!Number.isSafeInteger(c.fileSize) || Number(c.fileSize) < 24) return false;
@@ -39,19 +39,33 @@ function validCapture(c: Record<string, unknown>): boolean {
   if (!Array.isArray(c.records) || c.records.length > 1000) return false;
   if (!Array.isArray(c.playerObservations) || c.playerObservations.length > 2000) return false;
   if (!Array.isArray(c.allianceObservations) || c.allianceObservations.length > 500) return false;
+  const recordKeys = new Set([
+    "record_fingerprint", "battlefield_id", "battle_type", "result", "side",
+    "attacker_uid", "defender_uid", "attacker_state_id", "defender_state_id",
+    "attacker_nickname", "defender_nickname", "attacker_alliance", "defender_alliance",
+    "field_coverage", "source_offset"
+  ]);
+  const playerKeys = new Set(["player_uid", "state_id", "nickname", "alliance_tag", "evidence_type", "source_offset"]);
+  const allianceKeys = new Set(["state_id", "alliance_tag", "evidence_type", "source_offset"]);
   for (const record of c.records) {
-    if (!isObject(record)) return false;
+    if (!isObject(record) || Object.keys(record).some((key) => !recordKeys.has(key))) return false;
     if (typeof record.record_fingerprint !== "string" || record.record_fingerprint.length > 128) return false;
     if (record.attacker_nickname != null && (typeof record.attacker_nickname !== "string" || record.attacker_nickname.length > 96)) return false;
     if (record.defender_nickname != null && (typeof record.defender_nickname !== "string" || record.defender_nickname.length > 96)) return false;
+    if (record.field_coverage != null && (!Array.isArray(record.field_coverage) || record.field_coverage.length > 32)) return false;
   }
   for (const player of c.playerObservations) {
-    if (!isObject(player) || !Number.isSafeInteger(player.player_uid) || Number(player.player_uid) <= 0) return false;
+    if (!isObject(player) || Object.keys(player).some((key) => !playerKeys.has(key))) return false;
+    if (!Number.isSafeInteger(player.player_uid) || Number(player.player_uid) <= 0) return false;
+    if (player.state_id != null && !Number.isSafeInteger(player.state_id)) return false;
     if (player.nickname != null && (typeof player.nickname !== "string" || player.nickname.length > 96)) return false;
+    if (player.alliance_tag != null && (typeof player.alliance_tag !== "string" || player.alliance_tag.length > 24)) return false;
+    if (!["battle_participant", "map_object"].includes(String(player.evidence_type))) return false;
   }
   for (const alliance of c.allianceObservations) {
-    if (!isObject(alliance) || !Number.isSafeInteger(alliance.state_id) ||
-        typeof alliance.alliance_tag !== "string" || alliance.alliance_tag.length > 24) return false;
+    if (!isObject(alliance) || Object.keys(alliance).some((key) => !allianceKeys.has(key))) return false;
+    if (!Number.isSafeInteger(alliance.state_id) || typeof alliance.alliance_tag !== "string" ||
+        alliance.alliance_tag.length < 1 || alliance.alliance_tag.length > 24) return false;
   }
   return true;
 }
