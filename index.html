@@ -770,6 +770,20 @@
         <div class="wdi-subhead">Player observations</div><div id="wdiPublicPlayers"><div class="wdi-empty">Belum ada data.</div></div>
         <div class="wdi-subhead">Alliance tag observations</div><div id="wdiPublicAlliances"><div class="wdi-empty">Belum ada data.</div></div>
       </div>
+      <section class="wdi-api-sync">
+        <div class="wdi-eyebrow">WHITEOUT STATS / API CONNECTOR</div>
+        <div class="wdi-subhead">Live profile & State data</div>
+        <p class="wdi-note">Login menggunakan akun Supabase yang memiliki akses ke proyek ini. API key Whiteout Stats tetap berada di Edge Function, tidak pernah dikirim ke browser.</p>
+        <div class="wdi-api-login">
+          <input id="wdiAuthEmail" type="email" autocomplete="username" placeholder="Email akun Supabase" aria-label="Email akun Supabase">
+          <input id="wdiAuthPassword" type="password" autocomplete="current-password" placeholder="Password Supabase" aria-label="Password Supabase">
+          <button type="button" class="mini-btn" id="wdiApiLogin">Sign in</button>
+          <button type="button" class="mini-btn" id="wdiApiLogout" disabled>Sign out</button>
+          <button type="button" class="mini-btn" id="wdiApiSync" disabled><i class="bi bi-arrow-repeat"></i> Sync Whiteout Stats</button>
+        </div>
+        <div id="wdiApiStatus" class="wdi-status" role="status" aria-live="polite">Belum login. Masuk dengan akun Supabase untuk menjalankan sinkronisasi.</div>
+        <div id="wdiApiResults"></div>
+      </section>
       <div class="wdi-protocol-grid">
         <div class="wdi-protocol-card">
           <span class="wdi-protocol-port">TCP / 30101</span><b>Binary game data</b>
@@ -920,7 +934,7 @@
 <script defer src="js/hero-skill-data.js?v=1"></script>
 <script defer src="js/hero-formation.js?v=4"></script>
 <script defer src="js/main.js?v=9"></script>
-<script defer src="js/wos-intelligence.js?v=8"></script>
+<script defer src="js/wos-intelligence.js?v=9"></script>
 
 <script>
 if ('serviceWorker' in navigator) {
