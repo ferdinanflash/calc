@@ -728,7 +728,7 @@
     var button = document.getElementById("wdiApiSync");
     if (!wdiAuthToken) { if (status) status.textContent = "Login Supabase terlebih dahulu."; return; }
     if (button) button.disabled = true;
-    if (status) status.textContent = "Meminta pembaruan profil dan aliansi (wait 25s), lalu menyimpan lima sumber…";
+    if (status) status.textContent = "Meminta pembaruan profil, lima roster aliansi, State 3475, dan dua leaderboard…";
     try {
       var response = await fetch("https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-stats-sync", {
         method:"POST",
@@ -742,7 +742,7 @@
         throw new Error(detail);
       }
       var queued = (result.resources || []).filter(function(x){ return x.refresh === "queued" || x.refresh === "running"; }).length;
-      if (status) status.textContent = "Sinkronisasi selesai: " + result.synced + " sumber tersimpan." +
+      if (status) status.textContent = "Sinkronisasi selesai: " + result.synced + " sumber tersimpan (profil + lima aliansi + state + leaderboard)." +
         (queued ? " " + queued + " sumber masih dalam antrean; data tersimpan tetap ditampilkan." : " Semua sumber sudah merespons.");
       await wdiLoadStats();
     } catch (error) {
