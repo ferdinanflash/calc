@@ -65,7 +65,7 @@ function validCapture(c: Record<string, unknown>): boolean {
     }
     if (["player_rank","hero_power","total_hero_power","furnace_level"].every((key) => p[key] == null)) return false;
     if (p.source_field_names != null && (!Array.isArray(p.source_field_names) || p.source_field_names.length > 20 ||
-      !p.source_field_names.every((key) => typeof key === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key)))) return false;
+      !p.source_field_names.every((key) => typeof key === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key) && !/(token|auth|password|passwd|secret|cookie|credential|chat|message|session|ticket|signature|sign|private|phone|email)/i.test(key)))) return false;
   }
   const allianceProfileKeys = new Set(["state_id","alliance_tag","alliance_rank","alliance_power","source_field_names","source_offset"]);
   for (const a of (c.allianceProfileObservations || [])) {
