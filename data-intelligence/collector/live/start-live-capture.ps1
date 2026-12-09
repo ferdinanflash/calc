@@ -52,28 +52,64 @@ Write-Host "Waiting for PCAPdroid to disconnect and finalize the filtered captur
 Wait-Process -Id $proc.Id
 $proc.Refresh()
 
-# Validate the actual output rather than relying solely on Process.ExitCode,
-# which can be unavailable/null on some PowerShell process-object lifecycles.
+# Validate the capture by its contents and receiver summary.
+# Do not fail solely because Start-Process/Wait-Process reports a stale or
+# unavailable ExitCode after the receiver has already finalized a valid file.
 $receiverExitCode = $null
-try { $receiverExitCode = $proc.ExitCode } catch { }
+try {
+    $proc.Refresh()
+    $receiverExitCode = $proc.ExitCode
+} catch { }
+
 $validPcap = $false
+$validationReason = "output file is missing"
+$summaryPath = [System.IO.Path]::ChangeExtension($resolvedOutput, ".traffic-summary.json")
+$savedPackets = 0
+
 if (Test-Path -LiteralPath $resolvedOutput) {
     $file = Get-Item -LiteralPath $resolvedOutput
-    if ($file.Length -ge 24) {
+    if ($file.Length -lt 24) {
+        $validationReason = "file is smaller than a PCAP global header ($($file.Length) bytes)"
+    } else {
         $stream = [System.IO.File]::OpenRead($resolvedOutput)
         try {
             $magic = New-Object byte[] 4
             $read = $stream.Read($magic, 0, 4)
             $hex = [BitConverter]::ToString($magic)
-            $validPcap = ($read -eq 4 -and @("D4-C3-B2-A1", "A1-B2-C3-D4", "4D-3C-B2-A1", "A1-B2-3C-4D") -contains $hex)
+            $validPcap = ($read -eq 4 -and @(
+                "D4-C3-B2-A1", "A1-B2-C3-D4",
+                "4D-3C-B2-A1", "A1-B2-3C-4D"
+            ) -contains $hex)
+            if (-not $validPcap) {
+                $validationReason = "unsupported PCAP header magic: $hex"
+            } else {
+                $validationReason = "PCAP header is valid"
+            }
         }
         finally { $stream.Dispose() }
     }
 }
-if (-not $validPcap -or ($null -ne $receiverExitCode -and $receiverExitCode -ne 0)) {
+
+if (Test-Path -LiteralPath $summaryPath) {
+    try {
+        $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
+        $savedPackets = [int]$summary.port30101PacketsPersisted
+    } catch {
+        Write-Warning "Traffic summary could not be parsed; continuing with PCAP validation."
+    }
+}
+
+if (-not $validPcap) {
+    Write-Host "Receiver exit code: $receiverExitCode"
+    Write-Host "Validation detail: $validationReason"
     Get-Content $logPath -ErrorAction SilentlyContinue
     Get-Content ($logPath + ".err") -ErrorAction SilentlyContinue
-    throw "Capture receiver did not produce a valid filtered PCAP (exit code: $receiverExitCode)."
+    throw "Filtered PCAP validation failed: $validationReason"
+}
+if ($savedPackets -gt 0) {
+    Write-Host "Validated filtered PCAP: $savedPackets port-30101 packets."
+} else {
+    Write-Warning "PCAP header is valid, but the traffic summary did not confirm saved packet count. Continuing to the parser for a definitive check."
 }
 
 Write-Host "Capture complete. Starting local parse and secure Supabase ingestion..."
