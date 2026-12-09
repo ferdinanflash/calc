@@ -1,0 +1,56 @@
+-- Applied to Supabase as migration: wos_intelligence_initial_schema
+-- Internal-only schema. Never expose service_role or secret keys in the static frontend.
+create schema if not exists wos_intelligence;
+revoke all on schema wos_intelligence from public, anon, authenticated;
+grant usage on schema wos_intelligence to service_role;
+
+create table if not exists wos_intelligence.capture_sessions (
+  id uuid primary key default gen_random_uuid(),
+  state_id integer,
+  source_file_name text not null,
+  file_sha256 text,
+  captured_at timestamptz,
+  packet_count integer not null default 0 check (packet_count >= 0),
+  tcp_flow_count integer not null default 0 check (tcp_flow_count >= 0),
+  port_30101_payload_bytes bigint not null default 0 check (port_30101_payload_bytes >= 0),
+  candidate_record_count integer not null default 0 check (candidate_record_count >= 0),
+  field_counts jsonb not null default '{}'::jsonb,
+  parser_version text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists wos_intelligence.battle_record_candidates (
+  id uuid primary key default gen_random_uuid(),
+  capture_id uuid not null references wos_intelligence.capture_sessions(id) on delete cascade,
+  record_fingerprint text not null,
+  battlefield_id text,
+  battle_type integer,
+  result integer,
+  side integer,
+  attacker_uid bigint,
+  defender_uid bigint,
+  attacker_state_id integer,
+  defender_state_id integer,
+  attacker_nickname text,
+  defender_nickname text,
+  attacker_alliance text,
+  defender_alliance text,
+  field_coverage jsonb not null default '[]'::jsonb,
+  source_offset bigint,
+  observed_at timestamptz not null default now(),
+  unique (capture_id, record_fingerprint)
+);
+
+create index if not exists battle_record_candidates_capture_idx
+  on wos_intelligence.battle_record_candidates (capture_id);
+create index if not exists battle_record_candidates_players_idx
+  on wos_intelligence.battle_record_candidates (attacker_uid, defender_uid);
+create index if not exists battle_record_candidates_battlefield_idx
+  on wos_intelligence.battle_record_candidates (battlefield_id);
+
+alter table wos_intelligence.capture_sessions enable row level security;
+alter table wos_intelligence.battle_record_candidates enable row level security;
+revoke all on all tables in schema wos_intelligence from public, anon, authenticated;
+grant select, insert, update, delete on all tables in schema wos_intelligence to service_role;
+alter default privileges in schema wos_intelligence
+  grant select, insert, update, delete on tables to service_role;
