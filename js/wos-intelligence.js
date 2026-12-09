@@ -5,7 +5,10 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.1.0";
+  var VERSION = "1.2.0";
+  var SUPABASE_REST = "https://pwqkpeykjyujhnreleax.supabase.co/rest/v1";
+  var SUPABASE_PUBLIC_KEY = "sb_publishable_5A9V83suqFzGiozuwEm5FA_yjk86Jbz";
+  var publicPlayers = [], publicAlliances = [];
   var BATTLE_KEYS = [
     "battle_type", "battlefield_id", "result", "side",
     "atk_uid", "def_uid", "atk_kid", "def_kid",
@@ -380,6 +383,64 @@
     if (exportBtn) exportBtn.disabled = !results.length;
   }
 
+  function renderPublicExplorer() {
+    var search = (document.getElementById("wdiPublicSearch") || {}).value || "";
+    search = search.toLocaleLowerCase();
+    var playerRoot = document.getElementById("wdiPublicPlayers");
+    var allianceRoot = document.getElementById("wdiPublicAlliances");
+    var playerRows = publicPlayers.filter(function(p) {
+      return [p.nickname,p.player_uid,p.state_id,p.alliance_tag].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
+    }).map(function(p) {
+      return '<tr><td>' + esc(p.nickname) + '</td><td><code>' + esc(p.player_uid) +
+        '</code></td><td>' + esc(p.state_id) + '</td><td>' + esc(p.alliance_tag) +
+        '</td><td>' + fmt(p.evidence_count) + '</td></tr>';
+    }).join("");
+    var allianceRows = publicAlliances.filter(function(a) {
+      return [a.state_id,a.alliance_tag].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
+    }).map(function(a) {
+      return '<tr><td>' + esc(a.state_id) + '</td><td><b>' + esc(a.alliance_tag) +
+        '</b></td><td>' + fmt(a.evidence_count) + '</td></tr>';
+    }).join("");
+    if (playerRoot) playerRoot.innerHTML = playerRows
+      ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Nickname</th><th>UID</th><th>State</th><th>Alliance</th><th>Evidence</th></tr></thead><tbody>' + playerRows + '</tbody></table></div>'
+      : '<div class="wdi-empty">Tidak ada pemain yang cocok dengan pencarian.</div>';
+    if (allianceRoot) allianceRoot.innerHTML = allianceRows
+      ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>Alliance</th><th>Evidence</th></tr></thead><tbody>' + allianceRows + '</tbody></table></div>'
+      : '<div class="wdi-empty">Tidak ada Alliance yang cocok dengan pencarian.</div>';
+  }
+
+  async function loadPublicData() {
+    var status = document.getElementById("wdiPublicStatus");
+    var button = document.getElementById("wdiLoadPublicData");
+    if (button) button.disabled = true;
+    if (status) status.textContent = "Mengambil observasi publik dari Supabase…";
+    try {
+      var headers = { "apikey": SUPABASE_PUBLIC_KEY, "Accept": "application/json" };
+      var urls = [
+        SUPABASE_REST + "/wos_public_players?select=state_id,player_uid,nickname,alliance_tag,evidence_count,evidence_types,first_seen,last_seen&order=state_id.asc,nickname.asc&limit=1000",
+        SUPABASE_REST + "/wos_public_alliances?select=state_id,alliance_tag,evidence_count,first_seen,last_seen&order=state_id.asc,alliance_tag.asc&limit=1000"
+      ];
+      var responses = await Promise.all(urls.map(function(url) {
+        return fetch(url, { method:"GET", headers:headers, cache:"no-store" });
+      }));
+      for (var i = 0; i < responses.length; i++) {
+        if (!responses[i].ok) throw new Error("Supabase REST HTTP " + responses[i].status);
+      }
+      publicPlayers = await responses[0].json();
+      publicAlliances = await responses[1].json();
+      renderPublicExplorer();
+      var search = document.getElementById("wdiPublicSearch");
+      if (search) search.disabled = false;
+      if (status) status.textContent = "Berhasil memuat " + fmt(publicPlayers.length) +
+        " observasi pemain dan " + fmt(publicAlliances.length) + " tag Alliance.";
+    } catch (error) {
+      if (status) status.textContent = "Gagal memuat data publik: " +
+        (error && error.message ? error.message : String(error));
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   function getFiles() {
     var input = document.getElementById(FILE_INPUT_ID);
     return input && input.files ? Array.prototype.slice.call(input.files) : [];
@@ -423,8 +484,12 @@
     var input = document.getElementById(FILE_INPUT_ID);
     var analyze = document.getElementById("wdiAnalyze");
     var exportBtn = document.getElementById("wdiExport");
+    var loadPublic = document.getElementById("wdiLoadPublicData");
+    var publicSearch = document.getElementById("wdiPublicSearch");
     if (analyze) analyze.addEventListener("click", runAnalysis);
     if (exportBtn) exportBtn.addEventListener("click", exportResults);
+    if (loadPublic) loadPublic.addEventListener("click", loadPublicData);
+    if (publicSearch) publicSearch.addEventListener("input", renderPublicExplorer);
     if (input) input.addEventListener("change", function () {
       var label = document.getElementById("wdiFileLabel");
       if (label) label.textContent = input.files.length ? input.files.length + " file dipilih" : "Belum ada file dipilih";
