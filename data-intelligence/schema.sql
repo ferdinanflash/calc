@@ -129,8 +129,10 @@ create table if not exists public.wos_public_alliances (
 
 alter table public.wos_public_players enable row level security;
 alter table public.wos_public_alliances enable row level security;
+drop policy if exists "Public can read WoS player observations" on public.wos_public_players;
 create policy "Public can read WoS player observations"
   on public.wos_public_players for select to anon, authenticated using (true);
+drop policy if exists "Public can read WoS alliance observations" on public.wos_public_alliances;
 create policy "Public can read WoS alliance observations"
   on public.wos_public_alliances for select to anon, authenticated using (true);
 revoke all on table public.wos_public_players, public.wos_public_alliances from public, anon, authenticated;
