@@ -280,8 +280,17 @@
       alliances:Object.keys(alliances).map(function(k){return alliances[k];}) };
   }
 
+  async function sha256Hex(buffer) {
+    if (typeof crypto === "undefined" || !crypto.subtle) return null;
+    var digest = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.prototype.map.call(new Uint8Array(digest), function (b) {
+      return b.toString(16).padStart(2, "0");
+    }).join("");
+  }
+
   async function analyzeFile(file) {
     var buffer = await file.arrayBuffer();
+    var fileSha256 = await sha256Hex(buffer);
     var parsed = readPcap(buffer), flows = Object.keys(parsed.flows), allRecords = [], allMapObjects = [], counts = Object.create(null);
     var msgpackFlows = 0, scanned = 0, payloadFromServer = 0;
     flows.forEach(function (key) {
@@ -299,7 +308,8 @@
     });
     var entities = buildEntityObservations(allRecords, allMapObjects);
     return {
-      fileName:file.name, fileSize:file.size, packets:parsed.packets, tcpFlowCount:parsed.tcpFlowCount,
+      fileName:file.name, fileSize:file.size, fileSha256:fileSha256,
+      packets:parsed.packets, tcpFlowCount:parsed.tcpFlowCount,
       targetPackets:parsed.targetPackets, port30101PayloadBytes:parsed.port30101Bytes,
       port30101ServerPayloadBytes:payloadFromServer, port13321PayloadBytes:parsed.port13321Bytes,
       candidateRecordCount:allRecords.length, msgpackFlows:msgpackFlows, scannedOffsets:scanned,
