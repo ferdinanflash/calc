@@ -447,7 +447,7 @@
       '<div class="wdi-subhead">Player alliance history <span class="wdi-inline-note">· observed or user-confirmed</span></div>' +
       (membershipRows ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>UID</th><th>Alliance</th><th>Source</th><th>Evidence</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>' + membershipRows + '</tbody></table></div>' : '<div class="wdi-empty">Tidak ada riwayat Alliance yang cocok.</div>') +
       '<div class="wdi-subhead">Alliance tags observed <span class="wdi-inline-note">· not full member rosters</span></div>' +
-      (allianceRows ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>Alliance tag</th><th>Evidence</th></tr></thead><tbody>' + allianceRows + '</tbody></table></div>' : '<div class="wdi-empty">Tidak ada tag Alliance yang cocok.</div>');
+      (allianceRows ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>Alliance tag</th><th>Alliance observations</th><th>Known players</th><th>Alliance Power</th><th>Rank</th></tr></thead><tbody>' + allianceRows + '</tbody></table></div>' : '<div class="wdi-empty">Tidak ada tag Alliance yang cocok.</div>');
   }
 
   async function loadPublicData() {
