@@ -1,0 +1,59 @@
+name: WoS game endpoint TCP probe
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  tcp-probe:
+    name: Probe 172.65.202.157:30101
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Test TCP handshake only
+        id: probe
+        shell: bash
+        run: |
+          python - <<'PY'
+          import socket
+          import time
+          from datetime import datetime, timezone
+
+          host = "172.65.202.157"
+          port = 30101
+          started = time.monotonic()
+          status = "failed"
+          error = ""
+          try:
+              with socket.create_connection((host, port), timeout=8):
+                  status = "success"
+          except OSError as exc:
+              error = f"{type(exc).__name__}: {exc}"
+          elapsed_ms = round((time.monotonic() - started) * 1000, 1)
+          checked_at = datetime.now(timezone.utc).isoformat()
+
+          summary = [
+              "## WoS game endpoint TCP probe",
+              "",
+              f"- Target: `{host}:{port}/TCP`",
+              f"- Checked at (UTC): `{checked_at}`",
+              f"- Result: **{status.upper()}**",
+              f"- TCP connect time: `{elapsed_ms} ms`",
+              "- Application payload: **none sent**",
+          ]
+          if error:
+              summary.append(f"- Error: `{error}`")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(summary) + "\n")
+          print("\n".join(summary))
+          with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"status={status}\n")
+              f.write(f"elapsed_ms={elapsed_ms}\n")
+          PY
+      - name: Mark unreachable endpoint
+        if: steps.probe.outputs.status != 'success'
+        run: echo "::warning::TCP endpoint was not reachable from this GitHub-hosted runner. This does not prove the game server is offline."
