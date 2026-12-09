@@ -28,7 +28,8 @@ function validCapture(c: Record<string, unknown>): boolean {
     "port30101PayloadBytes", "port30101ServerPayloadBytes", "port13321PayloadBytes",
     "candidateRecordCount", "msgpackFlows", "scannedOffsets", "fieldCounts",
     "records", "playerObservations", "allianceObservations", "parserVersion",
-    "safeMessagePackKeyCounts", "safeMessagePackMapShapes",\n    "playerProfileObservations", "allianceProfileObservations"
+    "safeMessagePackKeyCounts", "safeMessagePackMapShapes",
+    "playerProfileObservations", "allianceProfileObservations"
   ]);
   if (Object.keys(c).some((key) => !allowed.has(key))) return false;
   if (typeof c.fileName !== "string" || c.fileName.length > 180 || !/\.(pcap|cap)$/i.test(c.fileName)) return false;
