@@ -22,7 +22,7 @@ The candidate count is deduplicated by the currently observed field fingerprint.
 
 The two captures contain repeated MessagePack-compatible battle participant maps. The parser's current heuristic found 17 deduplicated candidate maps in each capture (34 stored rows across both captures). These are evidence records, not confirmed unique battle events.
 
-The same 30101 streams also expose limited player identity observations. Across both captures, the current extraction produced 20 distinct player identity observations and 9 distinct state/alliance-tag pairs. It also found a map object with `mapobj_type=1`, player UID `156940095`, and nickname `춤추는하멜`. The player identity set includes incomplete and conflicting name variants; observations are retained separately rather than forcing one canonical profile.
+The same 30101 streams also expose limited player identity observations. Across both captures, the current extraction produced 20 distinct player identity observations and 9 distinct state/alliance-tag pairs. It also found a map object with `mapobj_type=1`, player UID `156940095`, and nickname `춤추는하멜`. The player identity set includes incomplete and conflicting name variants; observations are retained separately rather than forcing one canonical profile. Of the extracted data, State 3475 has 6 player observation variants and 2 alliance tags (`ARX`, `IDN`); the remaining observations belong to other states or have no state ID. UID `144877615` appears with multiple nickname/alliance combinations, so these rows must not be treated as verified canonical player profiles.
 
 The payload includes MessagePack-compatible maps with recurring field names such as:
 
