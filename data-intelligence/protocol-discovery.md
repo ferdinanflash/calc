@@ -71,4 +71,6 @@ The private schema in `schema.sql` has been applied to the connected Supabase pr
 
 All four tables are in the private `wos_intelligence` schema. RLS is enabled; database checks confirm that `anon` and `authenticated` have no SELECT access, while `service_role` can read. No raw PCAP, credentials, or private conversation content was stored.
 
-Secure authenticated ingestion and a public read-only API are separate future steps. Do not place a Supabase service-role/secret key in this static GitHub Pages frontend.
+A sanitized public read-only projection is now available through `public.wos_public_players` and `public.wos_public_alliances`. RLS allows SELECT only; direct INSERT/UPDATE access for `anon` and `authenticated` is revoked. The CALC module reads these tables using the Supabase publishable key. Future ingestion must update the private evidence tables and then refresh these projections through a server-side process.
+
+Secure authenticated ingestion remains a separate future step. Do not place a Supabase service-role/secret key in this static GitHub Pages frontend.
