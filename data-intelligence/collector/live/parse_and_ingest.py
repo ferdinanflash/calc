@@ -97,8 +97,16 @@ def flatten_safe(obj, prefix="", depth=0):
     return out
 
 
+def pick_int(fields, aliases):
+    for key, value in fields.items():
+        leaf = re.sub(r"[^a-z0-9]", "", key.lower().split(".")[-1])
+        if leaf in aliases and isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            return value, key
+    return None, None
+
+
 def scan(stream):
-    records=[]; seen=set(); maps=[]; map_seen=set(); objects=[]; object_seen=set()
+    records=[]; seen=set(); maps=[]; map_seen=set(); objects=[]; object_seen=set(); player_profiles=[]; alliance_profiles=[]
     counts={k:stream.count(k.encode()) for k in BATTLE_KEYS}
     key_counts={}; shape_counts={}; scanned=0
     sensitive_key=re.compile(r"(token|auth|password|passwd|secret|cookie|credential|chat|message|session|ticket|signature|sign|private|phone|email)",re.I)
@@ -124,6 +132,19 @@ def scan(stream):
                 if fields and fingerprint not in object_seen and len(objects) < 2000:
                     object_seen.add(fingerprint)
                     objects.append({"source_offset": off, "field_values": fields})
+                uid_value, uid_field = pick_int(fields, {"uid", "playeruid"})
+                state_value, state_field = pick_int(fields, {"kid", "stateid"})
+                rank, rank_field = pick_int(fields, {"playerrank", "rank"})
+                hero_power, hero_field = pick_int(fields, {"heropower"})
+                total_hero_power, total_hero_field = pick_int(fields, {"totalheropower", "heropowertotal"})
+                furnace, furnace_field = pick_int(fields, {"furnacelevel", "furnacelv", "furnacelevelnum"})
+                if uid_value and state_value and any(v is not None for v in (rank, hero_power, total_hero_power, furnace)):
+                    player_profiles.append({"state_id": state_value, "player_uid": uid_value, "player_rank": rank, "hero_power": hero_power, "total_hero_power": total_hero_power, "furnace_level": furnace, "source_field_names": [x for x in (rank_field, hero_field, total_hero_field, furnace_field) if x], "source_offset": off})
+                alliance_tag = next((v for k, v in fields.items() if k.lower().split(".")[-1] in ("abbr", "alliance_tag", "alliancetag") and isinstance(v, str) and 0 < len(v) <= 24), None)
+                alliance_power, alliance_power_field = pick_int(fields, {"alliancepower", "totalalliancepower"})
+                alliance_rank, alliance_rank_field = pick_int(fields, {"alliancerank"})
+                if state_value and alliance_tag and (alliance_power is not None or alliance_rank is not None):
+                    alliance_profiles.append({"state_id": state_value, "alliance_tag": alliance_tag, "alliance_rank": alliance_rank, "alliance_power": alliance_power, "source_field_names": [x for x in (alliance_rank_field, alliance_power_field) if x], "source_offset": off})
             if obj.get("mapobj_type")==1 and isinstance(uid,int) and uid>0 and isinstance(nick,str) and len(nick)<=96:
                 fp=(uid,nick)
                 if fp not in map_seen:
@@ -137,7 +158,7 @@ def scan(stream):
         except Exception: continue
     key_counts=dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250])
     shape_counts=dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80])
-    return records,maps,counts,scanned,key_counts,shape_counts,objects
+    return records,maps,counts,scanned,key_counts,shape_counts,objects,player_profiles,alliance_profiles
 
 def make_entities(records,maps):
     players={}; alliances={}
@@ -153,11 +174,12 @@ def make_entities(records,maps):
     return list(players.values()),list(alliances.values())
 
 def analyze(path):
-    raw,packets,tp,tb,flows=read_pcap(path); records=[]; maps=[]; objects=[]; counts={}; key_counts={}; shape_counts={}; mpflows=scanned=server_bytes=0
+    raw,packets,tp,tb,flows=read_pcap(path); records=[]; maps=[]; objects=[]; player_profiles=[]; alliance_profiles=[]; counts={}; key_counts={}; shape_counts={}; mpflows=scanned=server_bytes=0
     for parts in flows.values():
         stream=reassemble(parts)
         if not stream: continue
-        server_bytes+=len(stream); rec,mp,cnt,n,keys,shapes,objs=scan(stream)
+        server_bytes+=len(stream); rec,mp,cnt,n,keys,shapes,objs,profiles,alliance_snaps=scan(stream)
+        player_profiles.extend(profiles); alliance_profiles.extend(alliance_snaps)
         objects.extend(objs)
         for k,v in keys.items(): key_counts[k]=key_counts.get(k,0)+v
         for k,v in shapes.items(): shape_counts[k]=shape_counts.get(k,0)+v
@@ -165,7 +187,7 @@ def analyze(path):
         records.extend(rec); maps.extend(mp); scanned+=n
         for k,v in cnt.items(): counts[k]=counts.get(k,0)+v
     players,alliances=make_entities(records,maps)
-    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"safeMessagePackKeyCounts":dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250]),"safeMessagePackMapShapes":dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80]),"records":records,"playerObservations":players,"allianceObservations":alliances,"playerProfileObservations":[],"allianceProfileObservations":[],"gameObjectObservations":objects,"parserVersion":VERSION}
+    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"safeMessagePackKeyCounts":dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250]),"safeMessagePackMapShapes":dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80]),"records":records,"playerObservations":players,"allianceObservations":alliances,"playerProfileObservations":player_profiles,"allianceProfileObservations":alliance_profiles,"gameObjectObservations":objects,"parserVersion":VERSION}
 
 def load_saved_dpapi_token():
     """Load the current Windows user's DPAPI-protected ingestion credential."""
