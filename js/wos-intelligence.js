@@ -176,8 +176,16 @@
   }
 
   function countBytes(haystack, needle) {
-    var count = 0, from = 0;
-    while ((from = haystack.indexOf(needle, from)) !== -1) { count++; from += needle.length; }
+    var count = 0;
+    if (!needle.length || needle.length > haystack.length) return count;
+    for (var i = 0; i <= haystack.length - needle.length; i++) {
+      if (haystack[i] !== needle[0]) continue;
+      var match = true;
+      for (var j = 1; j < needle.length; j++) {
+        if (haystack[i + j] !== needle[j]) { match = false; break; }
+      }
+      if (match) { count++; i += needle.length - 1; }
+    }
     return count;
   }
   function toSafeValue(v) {
