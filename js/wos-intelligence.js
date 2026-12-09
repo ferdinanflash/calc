@@ -401,9 +401,11 @@
     var playerRows = publicPlayers.filter(function(p) {
       return [p.nickname,p.player_uid,p.state_id,p.alliance_tag].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
     }).map(function(p) {
+      var verified = Array.isArray(p.evidence_types) && p.evidence_types.indexOf("user_confirmed") >= 0;
+      var evidenceLabel = verified ? "User confirmed" : "Capture observation";
       return '<tr><td>' + esc(p.nickname) + '</td><td><code>' + esc(p.player_uid) +
         '</code></td><td>' + esc(p.state_id) + '</td><td>' + esc(p.alliance_tag) +
-        '</td><td>' + fmt(p.evidence_count) + '</td></tr>';
+        '</td><td>' + esc(evidenceLabel) + '</td><td>' + fmt(p.evidence_count) + '</td></tr>';
     }).join("");
     var allianceRows = publicAlliances.filter(function(a) {
       return [a.state_id,a.alliance_tag].join(" ").toLocaleLowerCase().indexOf(search) >= 0;
@@ -412,7 +414,7 @@
         '</b></td><td>' + fmt(a.evidence_count) + '</td></tr>';
     }).join("");
     if (playerRoot) playerRoot.innerHTML = playerRows
-      ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Nickname</th><th>UID</th><th>State</th><th>Alliance</th><th>Evidence</th></tr></thead><tbody>' + playerRows + '</tbody></table></div>'
+      ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Nickname</th><th>UID</th><th>State</th><th>Alliance</th><th>Verification</th><th>Evidence count</th></tr></thead><tbody>' + playerRows + '</tbody></table></div>'
       : '<div class="wdi-empty">Tidak ada pemain yang cocok dengan pencarian.</div>';
     if (allianceRoot) allianceRoot.innerHTML = allianceRows
       ? '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>Alliance</th><th>Evidence</th></tr></thead><tbody>' + allianceRows + '</tbody></table></div>'
