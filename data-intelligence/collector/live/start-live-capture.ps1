@@ -31,7 +31,7 @@ Write-Host "Receiver PID: $($proc.Id)"
 Write-Host "Output: $resolvedOutput"
 Write-Host "Starting PCAPdroid capture for com.gof.global ..."
 Write-Host "Approve the capture request on the phone if prompted."
-& $adbCmd.Source shell am start -n "com.emanuelef.remote_capture/.activities.CaptureCtrl" -e action start -e pcap_dump_mode tcp_exporter -e collector_host $CollectorHost -e collector_port "$CollectorPort" -e app_filter "com.gof.global"
+& $adbCmd.Source shell am start -n "com.emanuelef.remote_capture/.activities.CaptureCtrl" -e action start -e pcap_dump_mode tcp_exporter -e collector_host $CollectorHost -e collector_port "$CollectorPort" -e pcapng_format false -e app_filter "com.gof.global"
 if ($LASTEXITCODE -ne 0) {
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     throw "Could not send the capture command to PCAPdroid."
