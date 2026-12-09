@@ -759,11 +759,13 @@
     var loadPublic = document.getElementById("wdiLoadPublicData");
     var publicSearch = document.getElementById("wdiPublicSearch");
     var apiLogin = document.getElementById("wdiApiLogin");
-    var apiSync = document.getElementById("wdiApiSync");\n    var apiLoad = document.getElementById("wdiApiLoad");
+    var apiSync = document.getElementById("wdiApiSync");
+    var apiLoad = document.getElementById("wdiApiLoad");
     var apiLogout = document.getElementById("wdiApiLogout");
     if (apiLogin) apiLogin.addEventListener("click", wdiSignIn);
     wdiHandleOAuthCallback();
-    if (apiSync) apiSync.addEventListener("click", wdiSyncStats);\n    if (apiLoad) apiLoad.addEventListener("click", wdiLoadStats);
+    if (apiSync) apiSync.addEventListener("click", wdiSyncStats);
+    if (apiLoad) apiLoad.addEventListener("click", wdiLoadStats);
     if (apiLogout) apiLogout.addEventListener("click", wdiSignOut);
     if (analyze) analyze.addEventListener("click", runAnalysis);
     if (exportBtn) exportBtn.addEventListener("click", exportResults);
