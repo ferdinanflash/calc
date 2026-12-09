@@ -627,9 +627,11 @@
     var ranks = playerWrap.ranks || {};
     var gear = playerWrap.chief_gear || {};
     var troops = Array.isArray(playerWrap.troops) ? playerWrap.troops : [];
-    var allianceWrap = map.alliance && map.alliance.payload || {};
-    var alliance = allianceWrap.alliance || {};
-    var members = Array.isArray(allianceWrap.members) ? allianceWrap.members : [];
+    var allianceItems = (result.resources || []).filter(function(item){ return item.type === "alliance"; });
+    var allianceMemberTotal = allianceItems.reduce(function(sum,item){
+      var payload = item.payload || {};
+      return sum + (Number(payload.member_count) || (Array.isArray(payload.members) ? payload.members.length : 0));
+    },0);
     var stateWrap = map.state && map.state.payload || {};
     var state = stateWrap.state || {};
     var personalWrap = map.personal_power_ranks && map.personal_power_ranks.payload || {};
@@ -647,7 +649,7 @@
     var html = '<div class="wdi-metrics">' +
       wdiMetric("Saved resources", result.count || (result.resources || []).length) +
       wdiMetric("Fresh resources", freshCount) +
-      wdiMetric("Alliance members", allianceWrap.member_count || members.length) +
+      wdiMetric("Alliance members", allianceMemberTotal) +
       wdiMetric("Personal Power entries", personalRows.length) +
       '</div>';
     html += wdiSection("Player profile · UID 144877615",
@@ -675,14 +677,23 @@
           return [g.slot, g.quality, g.tier, g.star, g.strength_level, g.score];
         })));
     }
-    html += wdiSection("Alliance · " + (alliance.name || "IDN") ,
-      '<div class="wdi-stat-grid">' + wdiMetric("Tag", alliance.abbr || "IDN") +
-      wdiMetric("Alliance power", alliance.power) + wdiMetric("Power rank", alliance.power_rank) +
-      wdiMetric("Leader", alliance.leader_name) + wdiMetric("Roster received", members.length || allianceWrap.member_count) +
-      '</div>' +
-      wdiRowsTable(["Player","Power","Furnace","Alliance rank","UID"], members.slice(0,20).map(function(m){
-        return [m.nick_name, m.power, m.furnace_level, m.alliance_rank_label || m.alliance_rank, m.uid];
-      })));
+    if (allianceItems.length) {
+      allianceItems.forEach(function(item) {
+        var wrap = item.payload || {};
+        var alliance = wrap.alliance || {};
+        var members = Array.isArray(wrap.members) ? wrap.members : [];
+        html += wdiSection("Alliance · " + (alliance.name || item.key),
+          '<div class="wdi-stat-grid">' + wdiMetric("Tag", alliance.abbr || item.key) +
+          wdiMetric("Alliance power", alliance.power) + wdiMetric("Power rank", alliance.power_rank) +
+          wdiMetric("Leader", alliance.leader_name) + wdiMetric("Roster received", members.length || wrap.member_count) +
+          '</div>' +
+          wdiRowsTable(["Player","Power","Furnace","Alliance rank","UID"], members.slice(0,20).map(function(m){
+            return [m.nick_name, m.power, m.furnace_level, m.alliance_rank_label || m.alliance_rank, m.uid];
+          })));
+      });
+    } else {
+      html += wdiSection("Alliance roster", '<p class="wdi-note">No alliance roster snapshots are available yet.</p>');
+    }
     html += wdiSection("State 3475",
       '<div class="wdi-stat-grid">' + wdiMetric("State name", state.name) +
       wdiMetric("Players", state.player_count) + wdiMetric("Located", state.located) +
