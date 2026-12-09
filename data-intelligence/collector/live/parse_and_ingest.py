@@ -5,7 +5,7 @@ import argparse, getpass, hashlib, json, os, socket, struct, subprocess, sys, ur
 from pathlib import Path
 import msgpack
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 EDGE_URL = "https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-intelligence-ingest"
 BATTLE_KEYS = ["battle_type","battlefield_id","result","side","atk_uid","def_uid","atk_kid","def_kid","atk_nickName","def_nickName","atk_abbr","def_abbr"]
 MAGICS = {b"\xd4\xc3\xb2\xa1":"<",b"\xa1\xb2\xc3\xd4":">",b"\x4d\x3c\xb2\xa1":"<",b"\xa1\xb2\x3c\x4d":">"}
@@ -69,7 +69,11 @@ def reassemble(parts):
     return b"".join(out)
 
 def scan(stream):
-    records=[]; seen=set(); maps=[]; map_seen=set(); counts={k:stream.count(k.encode()) for k in BATTLE_KEYS}; scanned=0
+    records=[]; seen=set(); maps=[]; map_seen=set()
+    counts={k:stream.count(k.encode()) for k in BATTLE_KEYS}
+    key_counts={}; shape_counts={}; scanned=0
+    sensitive_key=re.compile(r"(token|auth|password|passwd|secret|cookie|credential|chat|message|session|ticket|signature|sign|private|phone|email)",re.I)
+    key_pattern=re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
     for off,marker in enumerate(stream):
         if not ((marker&0xF0)==0x80 or marker in (0xDE,0xDF)): continue
         scanned+=1
@@ -77,6 +81,12 @@ def scan(stream):
         try:
             up=msgpack.Unpacker(raw=False,strict_map_key=False,max_buffer_size=2000000); up.feed(stream[off:]); obj=up.unpack()
             if not isinstance(obj,dict): continue
+            safe_keys=sorted(k for k in obj.keys() if isinstance(k,str) and key_pattern.fullmatch(k) and not sensitive_key.search(k))
+            for key in safe_keys:
+                key_counts[key]=key_counts.get(key,0)+1
+            if safe_keys:
+                shape="|".join(safe_keys)
+                shape_counts[shape]=shape_counts.get(shape,0)+1
             uid=obj.get("uid"); nick=obj.get("nickName")
             if obj.get("mapobj_type")==1 and isinstance(uid,int) and uid>0 and isinstance(nick,str) and len(nick)<=96:
                 fp=(uid,nick)
@@ -90,7 +100,9 @@ def scan(stream):
             r["record_fingerprint"]=hashlib.sha256(fp.encode()).hexdigest()[:32]
             if fp not in seen: seen.add(fp); records.append(r)
         except Exception: continue
-    return records,maps,counts,scanned
+    key_counts=dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250])
+    shape_counts=dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80])
+    return records,maps,counts,scanned,key_counts,shape_counts
 
 def make_entities(records,maps):
     players={}; alliances={}
@@ -106,16 +118,18 @@ def make_entities(records,maps):
     return list(players.values()),list(alliances.values())
 
 def analyze(path):
-    raw,packets,tp,tb,flows=read_pcap(path); records=[]; maps=[]; counts={}; mpflows=scanned=server_bytes=0
+    raw,packets,tp,tb,flows=read_pcap(path); records=[]; maps=[]; counts={}; key_counts={}; shape_counts={}; mpflows=scanned=server_bytes=0
     for parts in flows.values():
         stream=reassemble(parts)
         if not stream: continue
-        server_bytes+=len(stream); rec,mp,cnt,n=scan(stream)
+        server_bytes+=len(stream); rec,mp,cnt,n,keys,shapes=scan(stream)
+        for k,v in keys.items(): key_counts[k]=key_counts.get(k,0)+v
+        for k,v in shapes.items(): shape_counts[k]=shape_counts.get(k,0)+v
         if rec: mpflows+=1
         records.extend(rec); maps.extend(mp); scanned+=n
         for k,v in cnt.items(): counts[k]=counts.get(k,0)+v
     players,alliances=make_entities(records,maps)
-    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"records":records,"playerObservations":players,"allianceObservations":alliances,"parserVersion":VERSION}
+    return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"safeMessagePackKeyCounts":dict(sorted(key_counts.items(), key=lambda item:(-item[1],item[0]))[:250]),"safeMessagePackMapShapes":dict(sorted(shape_counts.items(), key=lambda item:(-item[1],item[0]))[:80]),"records":records,"playerObservations":players,"allianceObservations":alliances,"parserVersion":VERSION}
 
 def load_saved_dpapi_token():
     """Load the current Windows user's DPAPI-protected ingestion credential."""
