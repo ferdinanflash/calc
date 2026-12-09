@@ -1372,3 +1372,81 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
   .wdi-modal{max-height:96vh;padding:16px 12px 8px}
   .wdi-modal .wdi-table{font-size:.72rem}
 }
+
+/* WoS Data Intelligence — enforce readable contrast in the public explorer.
+   Scoped to this modal so the rest of CALC keeps its existing theme. */
+#wosIntelModal .wdi-public-explorer,
+#wosIntelModal .wdi-public-explorer *{
+  color-scheme:dark;
+}
+#wosIntelModal .wdi-public-explorer{
+  color:#f4f7ff !important;
+  background:linear-gradient(145deg,rgba(17,35,48,.98),rgba(15,25,40,.98)) !important;
+  border-color:rgba(101,229,226,.38) !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-subhead,
+#wosIntelModal .wdi-public-explorer .wdi-public-head .wdi-subhead,
+#wosIntelModal .wdi-public-explorer > .wdi-subhead{
+  color:#f4f7ff !important;
+  opacity:1 !important;
+  font-size:.92rem;
+  font-weight:850;
+  text-shadow:none !important;
+  -webkit-text-fill-color:#f4f7ff !important;
+}
+#wosIntelModal .wdi-public-explorer p,
+#wosIntelModal .wdi-public-explorer .wdi-note,
+#wosIntelModal .wdi-public-explorer .wdi-inline-note,
+#wosIntelModal .wdi-public-explorer .wdi-cell-sub,
+#wosIntelModal .wdi-public-explorer .wdi-status,
+#wosIntelModal .wdi-public-explorer .wdi-empty{
+  color:#cbd5e1 !important;
+  opacity:1 !important;
+  -webkit-text-fill-color:#cbd5e1 !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-table-wrap{
+  background:#111d2b !important;
+  border-color:rgba(203,213,225,.28) !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-table,
+#wosIntelModal .wdi-public-explorer .wdi-table tbody,
+#wosIntelModal .wdi-public-explorer .wdi-table tr{
+  background:transparent !important;
+  color:#f4f7ff !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-table th{
+  color:#aef5e9 !important;
+  background:#203449 !important;
+  -webkit-text-fill-color:#aef5e9 !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-table td,
+#wosIntelModal .wdi-public-explorer .wdi-table td strong,
+#wosIntelModal .wdi-public-explorer .wdi-table td span,
+#wosIntelModal .wdi-public-explorer .wdi-table td small,
+#wosIntelModal .wdi-public-explorer .wdi-table td code{
+  color:#edf4ff !important;
+  opacity:1 !important;
+  -webkit-text-fill-color:#edf4ff !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-table td small,
+#wosIntelModal .wdi-public-explorer .wdi-table td .wdi-cell-sub{
+  color:#c5d1e0 !important;
+  -webkit-text-fill-color:#c5d1e0 !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-public-search{
+  color:#f4f7ff !important;
+  background:#172638 !important;
+  border-color:rgba(203,213,225,.4) !important;
+  -webkit-text-fill-color:#f4f7ff !important;
+}
+#wosIntelModal .wdi-public-explorer .wdi-public-search::placeholder{
+  color:#b9c7d8 !important;
+  opacity:1 !important;
+}
+@media(min-width:900px){
+  #wosIntelModal .wdi-public-explorer .wdi-subhead{font-size:1rem}
+  #wosIntelModal .wdi-public-explorer .wdi-note{font-size:.8rem;line-height:1.65}
+  #wosIntelModal .wdi-public-explorer .wdi-table{font-size:.82rem}
+  #wosIntelModal .wdi-public-explorer .wdi-table th,
+  #wosIntelModal .wdi-public-explorer .wdi-table td{padding:11px 13px}
+}
