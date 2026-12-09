@@ -576,7 +576,7 @@
       var result = await response.json();
       if (!response.ok || !result.access_token) throw new Error(result.msg || result.message || result.error_description || "OAuth callback gagal (HTTP " + response.status + ").");
       wdiAuthToken = result.access_token;
-      wdiSetSignedIn("Login GitHub berhasil melalui Supabase. Anda dapat menjalankan sinkronisasi.");
+      wdiSetSignedIn("Login GitHub berhasil. Memuat snapshot State 3475…");\n      await wdiLoadStats();
     } catch (error) {
       wdiAuthToken = null;
       if (status) status.textContent = "Login GitHub gagal: " + (error && error.message ? error.message : String(error));
@@ -594,14 +594,139 @@
     wdiSetSignedIn("Sesi login dihapus dari memori browser. Silakan login kembali jika ingin sinkronisasi.");
   }
 
+  function wdiFmtValue(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    if (typeof value === "number") return Number(value).toLocaleString("en-US");
+    if (typeof value === "boolean") return value ? "Yes" : "No";
+    return String(value);
+  }
+  function wdiMetric(label, value) {
+    return '<div class="wdi-stat"><span>' + esc(label) + '</span><b>' + esc(wdiFmtValue(value)) + '</b></div>';
+  }
+  function wdiSection(title, content) {
+    return '<section class="wdi-data-section"><h4>' + esc(title) + '</h4>' + content + '</section>';
+  }
+  function wdiRowsTable(headers, rows) {
+    return '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr>' +
+      headers.map(function(h){ return '<th>' + esc(h) + '</th>'; }).join("") +
+      '</tr></thead><tbody>' + (rows.length ? rows.map(function(row) {
+        return '<tr>' + row.map(function(cell){ return '<td>' + esc(wdiFmtValue(cell)) + '</td>'; }).join("") + '</tr>';
+      }).join("") : '<tr><td colspan="' + headers.length + '">No entries available</td></tr>') +
+      '</tbody></table></div>';
+  }
+  function wdiRenderStatsDashboard(result) {
+    var output = document.getElementById("wdiApiResults");
+    if (!output) return;
+    var map = Object.create(null);
+    (result.resources || []).forEach(function(item){ map[item.type] = item; });
+    var playerWrap = map.player && map.player.payload || {};
+    var player = playerWrap.player || {};
+    var heroes = Array.isArray(playerWrap.heroes) ? playerWrap.heroes : [];
+    var ranks = playerWrap.ranks || {};
+    var gear = playerWrap.chief_gear || {};
+    var troops = Array.isArray(playerWrap.troops) ? playerWrap.troops : [];
+    var allianceWrap = map.alliance && map.alliance.payload || {};
+    var alliance = allianceWrap.alliance || {};
+    var members = Array.isArray(allianceWrap.members) ? allianceWrap.members : [];
+    var stateWrap = map.state && map.state.payload || {};
+    var state = stateWrap.state || {};
+    var personalWrap = map.personal_power_ranks && map.personal_power_ranks.payload || {};
+    var allianceRankWrap = map.alliance_power_ranks && map.alliance_power_ranks.payload || {};
+    function firstRows(payload) {
+      var boards = Array.isArray(payload.boards) ? payload.boards : [];
+      return boards.length && Array.isArray(boards[0].rows) ? boards[0].rows : [];
+    }
+    var personalRows = firstRows(personalWrap);
+    var allianceRows = firstRows(allianceRankWrap);
+    var freshCount = (result.resources || []).filter(function(x){ return x.fresh === true; }).length;
+    var statusRows = (result.resources || []).map(function(x){
+      return [x.type, x.key, x.fresh === null || x.fresh === undefined ? "Unknown" : (x.fresh ? "Fresh" : "Stale"), x.refresh || "—"];
+    });
+    var html = '<div class="wdi-metrics">' +
+      wdiMetric("Saved resources", result.count || (result.resources || []).length) +
+      wdiMetric("Fresh resources", freshCount) +
+      wdiMetric("Alliance members", allianceWrap.member_count || members.length) +
+      wdiMetric("Personal Power entries", personalRows.length) +
+      '</div>';
+    html += wdiSection("Player profile · UID 144877615",
+      '<div class="wdi-stat-grid">' +
+      wdiMetric("Nickname", player.nick_name) + wdiMetric("Chief ID", player.chief_id || player.fid) +
+      wdiMetric("Power", player.power) + wdiMetric("Furnace", player.furnace_level) +
+      wdiMetric("VIP", player.vip) + wdiMetric("Kills", player.kills) +
+      wdiMetric("State", player.kid) + wdiMetric("Alliance", player.alliance && (player.alliance.abbr || player.alliance.name)) +
+      '</div>');
+    if (heroes.length) {
+      html += wdiSection("Heroes · " + heroes.length + " recorded",
+        wdiRowsTable(["Hero","Level","Stars","Power","Exclusive Gear"], heroes.slice(0,20).map(function(h){
+          return [h.name, h.level, h.star_label || h.stars || h.star, h.power, h.exclusive_gear && (h.exclusive_gear.name + " Lv." + h.exclusive_gear.level)];
+        })));
+    }
+    if (troops.length) {
+      html += wdiSection("Expedition troops", wdiRowsTable(["Troop","Tier","Fire Crystal"], troops.map(function(t){
+        return [t.type, "T" + t.tier, t.fire_crystal_level ? "FC" + t.fire_crystal_level : "—"];
+      })));
+    }
+    var gearItems = Array.isArray(gear.items) ? gear.items : [];
+    if (gearItems.length || gear.hidden) {
+      html += wdiSection("Chief gear", gear.hidden ? '<p class="wdi-note">' + esc(gear.message || "Gear details are hidden.") + '</p>' :
+        wdiRowsTable(["Slot","Quality","Tier","Star","Strength","Score"], gearItems.map(function(g){
+          return [g.slot, g.quality, g.tier, g.star, g.strength_level, g.score];
+        })));
+    }
+    html += wdiSection("Alliance · " + (alliance.name || "IDN") ,
+      '<div class="wdi-stat-grid">' + wdiMetric("Tag", alliance.abbr || "IDN") +
+      wdiMetric("Alliance power", alliance.power) + wdiMetric("Power rank", alliance.power_rank) +
+      wdiMetric("Leader", alliance.leader_name) + wdiMetric("Roster received", members.length || allianceWrap.member_count) +
+      '</div>' +
+      wdiRowsTable(["Player","Power","Furnace","Alliance rank","UID"], members.slice(0,20).map(function(m){
+        return [m.nick_name, m.power, m.furnace_level, m.alliance_rank_label || m.alliance_rank, m.uid];
+      })));
+    html += wdiSection("State 3475",
+      '<div class="wdi-stat-grid">' + wdiMetric("State name", state.name) +
+      wdiMetric("Players", state.player_count) + wdiMetric("Located", state.located) +
+      wdiMetric("Total power", state.power) + wdiMetric("Average power", state.avg_power) +
+      wdiMetric("Alliance count", state.alliance_count) + wdiMetric("Power rank", state.power_rank) +
+      wdiMetric("Activity rank", state.activity_rank) + '</div>');
+    html += wdiSection("Personal Power · Top " + personalRows.length,
+      wdiRowsTable(["Rank","Player","Power"], personalRows.slice(0,10).map(function(r){
+        return [r.rank, r.nick_name, r.score];
+      })));
+    html += wdiSection("Alliance Power · Top " + allianceRows.length,
+      wdiRowsTable(["Rank","Alliance","Power"], allianceRows.slice(0,10).map(function(r){
+        return [r.rank, r.abbr || r.name, r.score];
+      })));
+    html += wdiSection("API freshness & refresh queue",
+      wdiRowsTable(["Resource","Key","Freshness","Refresh"], statusRows));
+    html += '<p class="wdi-note">Data diperbarui dari Whiteout Stats dan disajikan melalui Edge Function terautentikasi. Waktu snapshot: ' + esc(new Date().toLocaleString()) + '.</p>';
+    output.innerHTML = html;
+  }
+
+  async function wdiLoadStats() {
+    var status = document.getElementById("wdiApiStatus");
+    var output = document.getElementById("wdiApiResults");
+    if (!wdiAuthToken) { if (status) status.textContent = "Login Supabase terlebih dahulu."; return; }
+    if (status) status.textContent = "Memuat snapshot privat State 3475 dari Supabase…";
+    try {
+      var response = await fetch("https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-stats-read", {
+        method:"GET",
+        headers:{ "apikey":SUPABASE_PUBLIC_KEY, "Authorization":"Bearer " + wdiAuthToken }
+      });
+      var result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Gagal membaca snapshot (HTTP " + response.status + ").");
+      wdiRenderStatsDashboard(result);
+      if (status) status.textContent = "Snapshot berhasil dimuat: " + result.count + " sumber data.";
+    } catch (error) {
+      if (status) status.textContent = "Gagal memuat data: " + (error && error.message ? error.message : String(error));
+      if (output && !output.innerHTML) output.innerHTML = '<div class="wdi-empty">Data belum dapat dimuat.</div>';
+    }
+  }
+
   async function wdiSyncStats() {
     var status = document.getElementById("wdiApiStatus");
     var button = document.getElementById("wdiApiSync");
-    var output = document.getElementById("wdiApiResults");
     if (!wdiAuthToken) { if (status) status.textContent = "Login Supabase terlebih dahulu."; return; }
     if (button) button.disabled = true;
-    if (status) status.textContent = "Mengambil 5 sumber Whiteout Stats dan menyimpan snapshot ke Supabase…";
-    if (output) output.innerHTML = "";
+    if (status) status.textContent = "Meminta pembaruan profil dan aliansi (wait 25s), lalu menyimpan lima sumber…";
     try {
       var response = await fetch("https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-stats-sync", {
         method:"POST",
@@ -614,12 +739,10 @@
         if (result.providerErrors) detail += " — " + result.providerErrors.map(function(x) { return x.resource + ": HTTP " + x.status; }).join("; ");
         throw new Error(detail);
       }
-      if (status) status.textContent = "Sinkronisasi berhasil. " + result.synced + " sumber data tersimpan ke Supabase.";
-      if (output) output.innerHTML = '<div class="wdi-metrics"><div class="wdi-metric"><b>' + esc(result.synced) + '</b><span>API resources saved</span></div><div class="wdi-metric"><b>3475</b><span>State</span></div><div class="wdi-metric"><b>144877615</b><span>Player UID</span></div><div class="wdi-metric"><b>IDN</b><span>Alliance</span></div></div>' +
-        '<div class="wdi-note">Snapshot tersimpan di tabel server-side <code>wos_stats_api_snapshots</code>. Data mentah API tidak diekspos ke halaman publik.</div>' +
-        '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Resource</th><th>Key</th><th>Fresh</th><th>Refresh</th></tr></thead><tbody>' +
-        (result.resources || []).map(function(x) { return '<tr><td>' + esc(x.type) + '</td><td>' + esc(x.key) + '</td><td>' + esc(x.fresh === null ? "Unknown" : x.fresh ? "Yes" : "No") + '</td><td>' + esc(x.refresh || "—") + '</td></tr>'; }).join("") +
-        '</tbody></table></div>';
+      var queued = (result.resources || []).filter(function(x){ return x.refresh === "queued" || x.refresh === "running"; }).length;
+      if (status) status.textContent = "Sinkronisasi selesai: " + result.synced + " sumber tersimpan." +
+        (queued ? " " + queued + " sumber masih dalam antrean; data tersimpan tetap ditampilkan." : " Semua sumber sudah merespons.");
+      await wdiLoadStats();
     } catch (error) {
       if (status) status.textContent = "Sinkronisasi gagal: " + (error && error.message ? error.message : String(error));
     } finally { if (button) button.disabled = !wdiAuthToken; }
@@ -634,11 +757,11 @@
     var loadPublic = document.getElementById("wdiLoadPublicData");
     var publicSearch = document.getElementById("wdiPublicSearch");
     var apiLogin = document.getElementById("wdiApiLogin");
-    var apiSync = document.getElementById("wdiApiSync");
+    var apiSync = document.getElementById("wdiApiSync");\n    var apiLoad = document.getElementById("wdiApiLoad");
     var apiLogout = document.getElementById("wdiApiLogout");
     if (apiLogin) apiLogin.addEventListener("click", wdiSignIn);
     wdiHandleOAuthCallback();
-    if (apiSync) apiSync.addEventListener("click", wdiSyncStats);
+    if (apiSync) apiSync.addEventListener("click", wdiSyncStats);\n    if (apiLoad) apiLoad.addEventListener("click", wdiLoadStats);
     if (apiLogout) apiLogout.addEventListener("click", wdiSignOut);
     if (analyze) analyze.addEventListener("click", runAnalysis);
     if (exportBtn) exportBtn.addEventListener("click", exportResults);
