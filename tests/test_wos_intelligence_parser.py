@@ -65,5 +65,36 @@ class ParserSmokeTest(unittest.TestCase):
         self.assertNotIn("session_id", result["safeMessagePackKeyCounts"])
         self.assertEqual({p["player_uid"] for p in result["playerObservations"]}, {101, 202})
 
+class RecordIdentityTest(unittest.TestCase):
+    BASE = {
+        "battlefield_id": "bf-1", "battle_type": 301, "result": 1, "side": 0,
+        "attacker_state_id": 3475, "attacker_uid": 144877615,
+        "defender_state_id": 3476, "defender_uid": 144757987,
+        "attacker_nickname": "ACĒ", "defender_nickname": "Other",
+        "attacker_alliance": "IDN", "defender_alliance": "ARX",
+    }
+
+    def test_mutable_names_and_alliances_do_not_change_event_identity(self):
+        changed = dict(self.BASE, attacker_nickname="New Nick", attacker_alliance="XYZ")
+        self.assertEqual(PARSER.make_record_fingerprint(self.BASE)[0],
+                         PARSER.make_record_fingerprint(changed)[0])
+
+    def test_state_id_is_part_of_identity(self):
+        changed = dict(self.BASE, attacker_state_id=3476)
+        self.assertNotEqual(PARSER.make_record_fingerprint(self.BASE)[0],
+                            PARSER.make_record_fingerprint(changed)[0])
+
+    def test_zero_is_not_treated_as_missing(self):
+        zero = dict(self.BASE, side=0)
+        missing = dict(self.BASE, side=None)
+        self.assertNotEqual(PARSER.make_record_fingerprint(zero)[1],
+                            PARSER.make_record_fingerprint(missing)[1])
+
+    def test_uid_is_part_of_identity(self):
+        changed = dict(self.BASE, attacker_uid=144877616)
+        self.assertNotEqual(PARSER.make_record_fingerprint(self.BASE)[0],
+                            PARSER.make_record_fingerprint(changed)[0])
+
+
 if __name__ == "__main__":
     unittest.main()
