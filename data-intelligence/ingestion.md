@@ -57,3 +57,9 @@ Reserved statistic columns are SQL NULL and status is `not_observed` until a tru
 Both views use `security_invoker = true`, are granted read access to `anon` and `authenticated`, and rely on the existing RLS-protected source tables. The browser continues to use only the publishable key and read-only requests. No service-role key is exposed.
 
 The CALC WoS Data Intelligence explorer now reads these directory views and displays battle-participant observation counts, aliases, alliance history, known alliance membership counts, and the explicit pending-stat fields. This is an identity/evidence catalogue, not an official game leaderboard or complete roster.
+
+## Profile & leaderboard snapshot pipeline
+
+The private `wos_intelligence.player_profile_snapshots` and `alliance_profile_snapshots` tables retain explicit player profile and alliance leaderboard values, including rank, Hero Power, Total Hero Power, Furnace Level, and Alliance Power. Each row is linked to its capture, canonical player identity (State ID + UID) or alliance identity (State ID + tag), source field names, packet offset, and observation time.
+
+The ingestion Edge Function validates these allowlisted numeric fields and writes them through a service-role-only RPC. Empty arrays are accepted, so existing captures continue to ingest without fabricating metrics. The current parser emits empty profile arrays because the supplied captures do not contain a verified profile-stat schema. These columns must remain unpopulated until an isolated permitted capture exposes and validates the corresponding field names and semantics. Public directory metrics therefore continue to show “Not observed”.
