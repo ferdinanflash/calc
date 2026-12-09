@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parse filtered WoS PCAP locally and optionally ingest sanitized observations."""
 from __future__ import annotations
-import argparse, getpass, hashlib, json, os, socket, struct, sys, urllib.error, urllib.request
+import argparse, getpass, hashlib, json, os, socket, struct, subprocess, sys, urllib.error, urllib.request
 from pathlib import Path
 import msgpack
 
@@ -117,6 +117,33 @@ def analyze(path):
     players,alliances=make_entities(records,maps)
     return {"fileName":path.name,"fileSize":len(raw),"fileSha256":hashlib.sha256(raw).hexdigest(),"packets":packets,"tcpFlowCount":len(flows),"targetPackets":tp,"port30101PayloadBytes":tb,"port30101ServerPayloadBytes":server_bytes,"port13321PayloadBytes":0,"candidateRecordCount":len(records),"msgpackFlows":mpflows,"scannedOffsets":scanned,"fieldCounts":counts,"records":records,"playerObservations":players,"allianceObservations":alliances,"parserVersion":VERSION}
 
+def load_saved_dpapi_token():
+    """Load the current Windows user's DPAPI-protected ingestion credential."""
+    if os.name != "nt":
+        return ""
+    appdata = os.environ.get("APPDATA")
+    if not appdata:
+        return ""
+    credential = Path(appdata) / "State3475WoS" / "service-role.dpapi"
+    if not credential.is_file():
+        return ""
+    ps = r"""
+$ErrorActionPreference = 'Stop'
+$encrypted = Get-Content -LiteralPath $env:WOS_DPAPI_FILE -Raw
+$secure = ConvertTo-SecureString -String $encrypted
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+"""
+    env = os.environ.copy()
+    env["WOS_DPAPI_FILE"] = str(credential)
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    return result.stdout.strip()
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__); ap.add_argument("--pcap",required=True,type=Path); ap.add_argument("--json-out",type=Path); ap.add_argument("--no-ingest",action="store_true"); args=ap.parse_args()
     if not args.pcap.is_file(): ap.error("PCAP file does not exist")
@@ -124,7 +151,7 @@ def main():
     out=args.json_out or args.pcap.with_suffix(".analysis.json"); out.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
     print("Packets:",cap["packets"],"| candidate records:",cap["candidateRecordCount"],"| players:",len(cap["playerObservations"]),"| alliances:",len(cap["allianceObservations"])); print("Sanitized JSON:",out); print("Raw PCAP stays local; port 13321 is never decoded.")
     if not args.no_ingest:
-        token=os.environ.get("WOS_SERVICE_ROLE_JWT","").strip() or getpass.getpass("Supabase service-role JWT (hidden input): ").strip()
+        token=os.environ.get("WOS_SERVICE_ROLE_JWT","").strip() or load_saved_dpapi_token() or getpass.getpass("Supabase service-role JWT (hidden input): ").strip()
         if not token: raise RuntimeError("No JWT supplied; JSON saved but not uploaded.")
         body=json.dumps(payload,ensure_ascii=False,separators=(",",":")).encode()
         if len(body)>4_800_000:
