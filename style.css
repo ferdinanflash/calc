@@ -1461,3 +1461,17 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
 .wdi-api-sync .wdi-status{overflow-wrap:anywhere}
 @media(max-width:760px){.wdi-api-login{grid-template-columns:1fr 1fr}.wdi-api-login button:last-child{grid-column:1/-1}}
 @media(max-width:480px){.wdi-api-login{grid-template-columns:1fr}.wdi-api-login button{width:100%}}
+
+
+/* WoS Data Intelligence — authenticated Whiteout Stats dashboard */
+.wdi-api-sync{margin:16px 0;padding:14px;border:1px solid rgba(45,212,191,.28);border-radius:13px;background:rgba(13,148,136,.055)}
+.wdi-api-login{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.wdi-api-login .mini-btn:disabled{opacity:.42;cursor:not-allowed}
+.wdi-data-section{margin:14px 0;padding:12px;border:1px solid var(--border);border-radius:11px;background:rgba(255,255,255,.025);min-width:0}
+.wdi-data-section h4{margin:0 0 10px;font-size:.82rem;font-weight:850;color:#a7f3e8}
+.wdi-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.wdi-stat{min-width:0;padding:9px;border:1px solid var(--border);border-radius:9px;background:rgba(255,255,255,.025)}
+.wdi-stat span{display:block;font-size:.6rem;color:var(--muted);margin-bottom:4px}
+.wdi-stat b{display:block;font-size:.8rem;line-height:1.35;color:var(--text);overflow-wrap:anywhere}
+.wdi-data-section .wdi-table{min-width:520px}
+@media(max-width:700px){.wdi-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wdi-api-login>*{flex:1 1 100%}.wdi-api-login .mini-btn{width:100%}}
