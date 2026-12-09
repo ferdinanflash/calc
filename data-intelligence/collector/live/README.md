@@ -28,10 +28,10 @@ The script installs the pinned Python parser dependency if missing, starts the f
 After PCAPdroid disconnects, the receiver closes the filtered PCAP and the local worker:
 1. Parses only port 30101 TCP server-to-client payloads.
 2. Builds a sanitized JSON file next to the PCAP (*.analysis.json).
-3. Prompts for the Supabase service-role JWT using hidden input.
-4. Posts validated observations to wos-intelligence-ingest.
+3. On first run only, prompts for the Supabase legacy service_role JWT using hidden input and stores it encrypted with Windows DPAPI under the current Windows user profile.
+4. Posts validated observations to wos-intelligence-ingest. Later runs reuse the DPAPI-protected credential without prompting.
 
-The service-role credential is not saved to disk or placed in the browser/repository. Re-importing the same PCAP SHA-256 replaces that capture's observations instead of duplicating them.
+The credential is never stored in plaintext, browser code, or the repository. It can be reset by deleting the local DPAPI file and rerunning the pipeline. Re-importing the same PCAP SHA-256 replaces that capture's observations instead of duplicating them.
 
 ## Data minimization and limitations
 
