@@ -1267,3 +1267,8 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
 .wdi-disclaimer i{font-size:1rem;color:#fbbf24}
 .wdi-footer-note{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
 @media(max-width:600px){.wdi-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.wdi-protocol-grid{grid-template-columns:1fr}.wdi-hero{padding:14px}.wdi-state-mark{font-size:1.9rem}.wdi-upload>*{flex:1 1 auto}.wdi-upload .wdi-file{flex-basis:100%}}
+
+/* WoS Intelligence entity observation tables */
+.wdi-cell-sub{display:block;margin-top:3px;color:var(--muted);font-size:.58rem;white-space:normal}
+.wdi-inline-note{font-size:.62rem;font-weight:500;color:var(--muted)}
+.wdi-table td{vertical-align:top}
