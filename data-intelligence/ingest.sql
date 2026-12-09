@@ -1,18 +1,75 @@
-create unique index if not exists capture_sessions_file_sha256_uidx
-  on wos_intelligence.capture_sessions (file_sha256)
-  where file_sha256 is not null;
+-- Canonical cross-capture battle facts; private evidence only.
+alter table wos_intelligence.capture_sessions
+  add column if not exists safe_messagepack_key_counts jsonb not null default '{}'::jsonb,
+  add column if not exists safe_messagepack_map_shapes jsonb not null default '{}'::jsonb;
 
-create or replace function public.wos_ingest_capture(p_capture jsonb)
-returns jsonb
-language plpgsql
-security invoker
-set search_path = ''
-as $$
+create table if not exists wos_intelligence.battle_record_facts (
+  record_key text primary key check (record_key ~ '^[0-9a-f]{32}$'),
+  record_fingerprint text not null,
+  battlefield_id text, battle_type integer, result integer, side integer,
+  attacker_uid bigint, defender_uid bigint, attacker_state_id integer, defender_state_id integer,
+  attacker_nickname text, defender_nickname text, attacker_alliance text, defender_alliance text,
+  field_coverage jsonb not null default '[]'::jsonb,
+  record_class text not null default 'battle_candidate' check (record_class in ('battle_candidate','unknown')),
+  identity_status text not null default 'unknown' check (identity_status in ('complete','partial','unknown')),
+  source_capture_ids uuid[] not null default '{}',
+  source_capture_count integer not null default 0 check (source_capture_count >= 0),
+  evidence_count integer not null default 0 check (evidence_count >= 0),
+  first_seen timestamptz, last_seen timestamptz, created_at timestamptz not null default now()
+);
+create index if not exists battle_record_facts_players_idx
+  on wos_intelligence.battle_record_facts (attacker_state_id,attacker_uid,defender_state_id,defender_uid);
+create index if not exists battle_record_facts_type_idx
+  on wos_intelligence.battle_record_facts (battle_type,first_seen desc);
+alter table wos_intelligence.battle_record_facts enable row level security;
+revoke all on table wos_intelligence.battle_record_facts from public,anon,authenticated;
+grant select,insert,update,delete on table wos_intelligence.battle_record_facts to service_role;
+
+-- Backfill all historical capture evidence.
+with fact_rows as (
+ select md5(concat_ws('|',coalesce(battlefield_id,'~'),coalesce(battle_type::text,'~'),
+   coalesce(result::text,'~'),coalesce(side::text,'~'),coalesce(attacker_state_id::text,'~'),
+   coalesce(attacker_uid::text,'~'),coalesce(defender_state_id::text,'~'),coalesce(defender_uid::text,'~'))) record_key,
+   (array_agg(record_fingerprint order by observed_at desc))[1] record_fingerprint,
+   max(battlefield_id) battlefield_id,max(battle_type) battle_type,max(result) result,max(side) side,
+   max(attacker_uid) attacker_uid,max(defender_uid) defender_uid,max(attacker_state_id) attacker_state_id,
+   max(defender_state_id) defender_state_id,
+   (array_agg(attacker_nickname order by observed_at desc) filter(where attacker_nickname is not null))[1] attacker_nickname,
+   (array_agg(defender_nickname order by observed_at desc) filter(where defender_nickname is not null))[1] defender_nickname,
+   (array_agg(attacker_alliance order by observed_at desc) filter(where attacker_alliance is not null))[1] attacker_alliance,
+   (array_agg(defender_alliance order by observed_at desc) filter(where defender_alliance is not null))[1] defender_alliance,
+   (array_agg(field_coverage order by observed_at desc))[1] field_coverage,
+   array_agg(distinct capture_id order by capture_id) source_capture_ids,
+   min(observed_at) first_seen,max(observed_at) last_seen
+ from wos_intelligence.battle_record_candidates
+ group by md5(concat_ws('|',coalesce(battlefield_id,'~'),coalesce(battle_type::text,'~'),
+   coalesce(result::text,'~'),coalesce(side::text,'~'),coalesce(attacker_state_id::text,'~'),
+   coalesce(attacker_uid::text,'~'),coalesce(defender_state_id::text,'~'),coalesce(defender_uid::text,'~')))
+)
+insert into wos_intelligence.battle_record_facts
+ (record_key,record_fingerprint,battlefield_id,battle_type,result,side,attacker_uid,defender_uid,
+  attacker_state_id,defender_state_id,attacker_nickname,defender_nickname,attacker_alliance,
+  defender_alliance,field_coverage,record_class,identity_status,source_capture_ids,
+  source_capture_count,evidence_count,first_seen,last_seen)
+select record_key,record_fingerprint,battlefield_id,battle_type,result,side,attacker_uid,defender_uid,
+ attacker_state_id,defender_state_id,attacker_nickname,defender_nickname,attacker_alliance,
+ defender_alliance,coalesce(field_coverage,'[]'::jsonb),'battle_candidate',
+ case when attacker_uid is not null and defender_uid is not null and attacker_state_id is not null and defender_state_id is not null then 'complete'
+      when attacker_uid is not null or defender_uid is not null then 'partial' else 'unknown' end,
+ source_capture_ids,cardinality(source_capture_ids),cardinality(source_capture_ids),first_seen,last_seen
+from fact_rows on conflict(record_key) do nothing;
+
+CREATE OR REPLACE FUNCTION public.wos_ingest_capture(p_capture jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
 declare
   v_capture_id uuid;
   v_records integer := 0;
   v_players integer := 0;
   v_alliances integer := 0;
+  v_fact_count integer := 0;
   v_sha text;
   v_file_name text;
   v_parser_version text;
@@ -29,7 +86,7 @@ begin
   if v_file_name is null or length(v_file_name) > 180 then
     raise exception 'Invalid capture file name';
   end if;
-  if v_parser_version is null or v_parser_version <> '1.2.0' then
+  if v_parser_version is null or v_parser_version not in ('1.2.0','1.3.0','1.4.0') then
     raise exception 'Unsupported parser version';
   end if;
   if jsonb_typeof(coalesce(p_capture->'records','[]'::jsonb)) <> 'array'
@@ -47,20 +104,26 @@ begin
 
   insert into wos_intelligence.capture_sessions
     (state_id,source_file_name,file_sha256,packet_count,tcp_flow_count,
-     port_30101_payload_bytes,candidate_record_count,field_counts,parser_version)
+     port_30101_payload_bytes,candidate_record_count,field_counts,
+     safe_messagepack_key_counts,safe_messagepack_map_shapes,parser_version)
   values
     (3475,v_file_name,v_sha,
      greatest(0,coalesce((p_capture->>'packets')::integer,0)),
      greatest(0,coalesce((p_capture->>'tcpFlowCount')::integer,0)),
      greatest(0,coalesce((p_capture->>'port30101PayloadBytes')::bigint,0)),
      jsonb_array_length(coalesce(p_capture->'records','[]'::jsonb)),
-     coalesce(p_capture->'fieldCounts','{}'::jsonb),v_parser_version)
+     coalesce(p_capture->'fieldCounts','{}'::jsonb),
+     coalesce(p_capture->'safeMessagePackKeyCounts','{}'::jsonb),
+     coalesce(p_capture->'safeMessagePackMapShapes','{}'::jsonb),v_parser_version)
   on conflict (file_sha256) where file_sha256 is not null
   do update set source_file_name=excluded.source_file_name,
     packet_count=excluded.packet_count,tcp_flow_count=excluded.tcp_flow_count,
     port_30101_payload_bytes=excluded.port_30101_payload_bytes,
     candidate_record_count=excluded.candidate_record_count,
-    field_counts=excluded.field_counts,parser_version=excluded.parser_version
+    field_counts=excluded.field_counts,
+    safe_messagepack_key_counts=excluded.safe_messagepack_key_counts,
+    safe_messagepack_map_shapes=excluded.safe_messagepack_map_shapes,
+    parser_version=excluded.parser_version
   returning id into v_capture_id;
 
   delete from wos_intelligence.battle_record_candidates where capture_id=v_capture_id;
@@ -83,6 +146,54 @@ begin
     field_coverage jsonb,source_offset bigint
   ) where r.record_fingerprint is not null;
   get diagnostics v_records = row_count;
+
+  insert into wos_intelligence.battle_record_facts
+    (record_key,record_fingerprint,battlefield_id,battle_type,result,side,attacker_uid,defender_uid,
+     attacker_state_id,defender_state_id,attacker_nickname,defender_nickname,attacker_alliance,
+     defender_alliance,field_coverage,record_class,identity_status,source_capture_ids,
+     source_capture_count,evidence_count,first_seen,last_seen)
+  with fact_rows as (
+    select md5(concat_ws('|',coalesce(battlefield_id,'~'),coalesce(battle_type::text,'~'),
+      coalesce(result::text,'~'),coalesce(side::text,'~'),coalesce(attacker_state_id::text,'~'),
+      coalesce(attacker_uid::text,'~'),coalesce(defender_state_id::text,'~'),coalesce(defender_uid::text,'~'))) as record_key,
+      (array_agg(record_fingerprint order by observed_at desc))[1] as record_fingerprint,
+      max(battlefield_id) as battlefield_id,max(battle_type) as battle_type,max(result) as result,
+      max(side) as side,max(attacker_uid) as attacker_uid,max(defender_uid) as defender_uid,
+      max(attacker_state_id) as attacker_state_id,max(defender_state_id) as defender_state_id,
+      (array_agg(attacker_nickname order by observed_at desc) filter (where attacker_nickname is not null))[1] as attacker_nickname,
+      (array_agg(defender_nickname order by observed_at desc) filter (where defender_nickname is not null))[1] as defender_nickname,
+      (array_agg(attacker_alliance order by observed_at desc) filter (where attacker_alliance is not null))[1] as attacker_alliance,
+      (array_agg(defender_alliance order by observed_at desc) filter (where defender_alliance is not null))[1] as defender_alliance,
+      (array_agg(field_coverage order by observed_at desc))[1] as field_coverage,
+      array_agg(distinct capture_id order by capture_id) as source_capture_ids,
+      min(observed_at) as first_seen,max(observed_at) as last_seen
+    from wos_intelligence.battle_record_candidates where capture_id=v_capture_id
+    group by md5(concat_ws('|',coalesce(battlefield_id,'~'),coalesce(battle_type::text,'~'),
+      coalesce(result::text,'~'),coalesce(side::text,'~'),coalesce(attacker_state_id::text,'~'),
+      coalesce(attacker_uid::text,'~'),coalesce(defender_state_id::text,'~'),coalesce(defender_uid::text,'~')))
+  )
+  select record_key,record_fingerprint,battlefield_id,battle_type,result,side,attacker_uid,defender_uid,
+    attacker_state_id,defender_state_id,attacker_nickname,defender_nickname,attacker_alliance,
+    defender_alliance,coalesce(field_coverage,'[]'::jsonb),'battle_candidate',
+    case when attacker_uid is not null and defender_uid is not null
+              and attacker_state_id is not null and defender_state_id is not null then 'complete'
+         when attacker_uid is not null or defender_uid is not null then 'partial' else 'unknown' end,
+    source_capture_ids,cardinality(source_capture_ids),cardinality(source_capture_ids),first_seen,last_seen
+  from fact_rows
+  on conflict (record_key) do update set
+    record_fingerprint=excluded.record_fingerprint,
+    attacker_nickname=coalesce(excluded.attacker_nickname,wos_intelligence.battle_record_facts.attacker_nickname),
+    defender_nickname=coalesce(excluded.defender_nickname,wos_intelligence.battle_record_facts.defender_nickname),
+    attacker_alliance=coalesce(excluded.attacker_alliance,wos_intelligence.battle_record_facts.attacker_alliance),
+    defender_alliance=coalesce(excluded.defender_alliance,wos_intelligence.battle_record_facts.defender_alliance),
+    field_coverage=excluded.field_coverage,
+    source_capture_ids=(select array_agg(distinct source_id order by source_id) from unnest(wos_intelligence.battle_record_facts.source_capture_ids || excluded.source_capture_ids) as source_id),
+    source_capture_count=(select count(distinct source_id)::integer from unnest(wos_intelligence.battle_record_facts.source_capture_ids || excluded.source_capture_ids) as source_id),
+    evidence_count=(select count(distinct source_id)::integer from unnest(wos_intelligence.battle_record_facts.source_capture_ids || excluded.source_capture_ids) as source_id),
+    first_seen=least(wos_intelligence.battle_record_facts.first_seen,excluded.first_seen),
+    last_seen=greatest(wos_intelligence.battle_record_facts.last_seen,excluded.last_seen),
+    identity_status=excluded.identity_status;
+  get diagnostics v_fact_count = row_count;
 
   insert into wos_intelligence.player_observations
     (capture_id,state_id,player_uid,nickname,alliance_tag,evidence_type,source_offset,observation_fingerprint)
@@ -125,9 +236,8 @@ begin
 
   return jsonb_build_object('captureId',v_capture_id,'fileSha256',v_sha,
     'battleRecordsInserted',v_records,'playerObservationsInserted',v_players,
-    'allianceObservationsInserted',v_alliances);
+    'allianceObservationsInserted',v_alliances,
+    'battleFactsUpserted',v_fact_count);
 end;
-$$;
+$function$
 
-revoke all on function public.wos_ingest_capture(jsonb) from public, anon, authenticated;
-grant execute on function public.wos_ingest_capture(jsonb) to service_role;
