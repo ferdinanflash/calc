@@ -761,8 +761,8 @@
       <div id="wdiResults"><div class="wdi-empty">Belum ada hasil analisis. Kamu dapat memilih kedua capture 11:35 dan 11:41 sekaligus.</div></div>
       <div class="wdi-public-explorer">
         <div class="wdi-public-head">
-          <div><div class="wdi-eyebrow">PUBLIC DATA / READ ONLY</div><div class="wdi-subhead">Player & Alliance Explorer</div>
-          <p class="wdi-note">Menampilkan identitas dan tag Alliance yang sudah teramati. Ini bukan profil lengkap atau roster resmi.</p></div>
+          <div><div class="wdi-eyebrow">PUBLIC DATA / READ ONLY</div><div class="wdi-subhead">Normalized Player Identity & Alliance History</div>
+          <p class="wdi-note">Pemain digabung berdasarkan State + UID. Semua nickname dan aliansi yang teramati ditampilkan sebagai riwayat bukti, bukan profil lengkap atau roster resmi.</p></div>
           <button type="button" class="mini-btn" id="wdiLoadPublicData"><i class="bi bi-cloud-download"></i> Load Supabase</button>
         </div>
         <div id="wdiPublicStatus" class="wdi-status" role="status" aria-live="polite">Data belum dimuat. Tekan Load Supabase untuk mengambil observasi publik.</div>
@@ -780,8 +780,8 @@
           <p>Stream ini sengaja tidak dibaca atau diekspor karena capture sebelumnya memuat autentikasi dan percakapan.</p>
         </div>
       </div>
-      <div class="wdi-disclaimer"><i class="bi bi-shield-lock"></i><span>Versi awal mengidentifikasi kandidat record pertempuran, bukan direktori profil atau daftar anggota Alliance. Nama field belum dianggap sebagai bukti bahwa seluruh data profil, power, atau leaderboard tersedia. Tidak ada token, cookie, chat, atau raw packet yang disimpan.</span></div>
-      <div class="wdi-footer-note">Identity-only observations are available in a read-only public Supabase dataset. Full profile ingestion remains a separate validated step.</div>
+      <div class="wdi-disclaimer"><i class="bi bi-shield-lock"></i><span>Identitas dinormalisasi berdasarkan State + Player UID. Nickname lama tetap disimpan sebagai alias; perpindahan Alliance ditampilkan sebagai observasi atau konfirmasi pengguna. Data power, leaderboard, dan roster lengkap tidak disimpulkan dari capture ini. Tidak ada token, cookie, chat, atau raw packet yang disimpan.</span></div>
+      <div class="wdi-footer-note">Read-only explorer menggabungkan identitas per UID, alias nickname, dan riwayat Alliance dengan label sumber bukti.</div>
     </div>
   </div>
 
@@ -920,7 +920,7 @@
 <script defer src="js/hero-skill-data.js?v=1"></script>
 <script defer src="js/hero-formation.js?v=4"></script>
 <script defer src="js/main.js?v=9"></script>
-<script defer src="js/wos-intelligence.js?v=7"></script>
+<script defer src="js/wos-intelligence.js?v=8"></script>
 
 <script>
 if ('serviceWorker' in navigator) {
