@@ -6,12 +6,10 @@ All other packets are discarded before disk write, notably port 13321.
 """
 from __future__ import annotations
 import argparse
-import ipaddress
 import os
 import socket
 import struct
 import sys
-import time
 from pathlib import Path
 
 MAGICS = {
