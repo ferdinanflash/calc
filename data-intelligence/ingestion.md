@@ -43,3 +43,17 @@ The service-role credential must remain on a trusted server or a local machine c
 - TCP/13321 content is excluded from the parser and payload.
 - Re-importing the same file SHA-256 replaces that capture's parsed observations instead of duplicating them.
 - The public player projection is rebuilt from private evidence after a successful import. Canonical battle facts are deduplicated across captures by battlefield, battle type, result, side, and both participants' `(state_id, player_uid)` identities; nicknames and alliance labels are mutable attributes, not identity keys. Safe MessagePack field-name counts and map shapes are stored as diagnostics.
+
+
+## Normalized CALC directory read models
+
+The database now exposes two read-only, security-invoker views for the CALC WoS Data Intelligence explorer:
+
+- `public.wos_public_player_directory`: one row per canonical `(state_id, player_uid)`, with normalized nickname aliases, observed and user-confirmed alliance history, observation totals, and reserved statistic columns (`player_rank`, `hero_power`, `total_hero_power`, `furnace_level`).
+- `public.wos_public_alliance_directory`: one row per `(state_id, alliance_tag)`, with known/observed/verified player counts and reserved `alliance_rank` / `alliance_power` columns.
+
+Reserved statistic columns are SQL NULL and status is `not_observed` until a trusted parser source actually provides the corresponding values. The explorer must display these as **Not observed**, never as zero or a guessed rank.
+
+Both views use `security_invoker = true`, are granted read access to `anon` and `authenticated`, and rely on the existing RLS-protected source tables. The browser continues to use only the publishable key and read-only requests. No service-role key is exposed.
+
+The CALC WoS Data Intelligence explorer now reads these directory views and displays battle-participant observation counts, aliases, alliance history, known alliance membership counts, and the explicit pending-stat fields. This is an identity/evidence catalogue, not an official game leaderboard or complete roster.
