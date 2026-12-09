@@ -20,6 +20,10 @@ Both contain TCP communication with server port `30101`.
 
 The candidate count is deduplicated by the currently observed field fingerprint. It is not a count of confirmed unique battles.
 
+The two captures contain repeated MessagePack-compatible battle participant maps. The parser's current heuristic found 17 deduplicated candidate maps in each capture (34 stored rows across both captures). These are evidence records, not confirmed unique battle events.
+
+The same 30101 streams also expose limited player identity observations. Across both captures, the current extraction produced 20 distinct player identity observations and 9 distinct state/alliance-tag pairs. It also found a map object with `mapobj_type=1`, player UID `156940095`, and nickname `춤추는하멜`. The player identity set includes incomplete and conflicting name variants; observations are retained separately rather than forcing one canonical profile.
+
 The payload includes MessagePack-compatible maps with recurring field names such as:
 
 - `battle_type`, `battlefield_id`, `result`, `side`
@@ -48,10 +52,12 @@ This flow was observed to use FPNN and contains authentication/chat-related traf
 
 ## Known limits
 
-The two captures do **not** prove availability of:
+The captures do **not** provide a complete profile response or a complete alliance page response in the currently parsed 30101 stream. The user interactions included opening player and alliance pages, but the fields extracted from 30101 are limited to participant identity and alliance tags. The 13321 stream remains excluded from content decoding because it may contain authentication or private conversation data.
 
-- Complete player profile endpoints
-- Full alliance member rosters
+The captures do **not** prove availability of:
+
+- Complete player profile fields (furnace, power, hero power, avatar, etc.)
+- Full alliance member rosters or alliance statistics
 - Player power or power history
 - State-wide leaderboard endpoints
 
@@ -61,6 +67,8 @@ PCAPNG is not supported by parser v1.0.0; export classic PCAP from PCAPdroid.
 
 ## Database
 
-The initial private schema is in `schema.sql` and has been applied to the connected Supabase project. It stores capture summaries and normalized battle-record candidates only. The schema is not exposed through the public Data API; RLS is enabled and access is reserved for service-side ingestion.
+The private schema in `schema.sql` has been applied to the connected Supabase project. It now stores capture summaries, battle-record candidates, player identity observations, and state/alliance-tag observations. The two captures have been seeded with 34 battle candidate rows, 40 per-capture player observation rows (20 distinct observations across both captures), and 18 per-capture alliance observation rows (9 distinct state/tag pairs).
 
-Secure authenticated ingestion is a separate step. Do not place a Supabase service-role/secret key in this static GitHub Pages frontend.
+All four tables are in the private `wos_intelligence` schema. RLS is enabled; database checks confirm that `anon` and `authenticated` have no SELECT access, while `service_role` can read. No raw PCAP, credentials, or private conversation content was stored.
+
+Secure authenticated ingestion and a public read-only API are separate future steps. Do not place a Supabase service-role/secret key in this static GitHub Pages frontend.
