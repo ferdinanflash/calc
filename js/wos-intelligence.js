@@ -529,6 +529,7 @@
   function wdiSetSignedIn(message) {
     var sync = document.getElementById("wdiApiSync"); if (sync) sync.disabled = !wdiAuthToken;
     var logout = document.getElementById("wdiApiLogout"); if (logout) logout.disabled = !wdiAuthToken;
+    var load = document.getElementById("wdiApiLoad"); if (load) load.disabled = !wdiAuthToken;
     var login = document.getElementById("wdiApiLogin"); if (login) login.textContent = wdiAuthToken ? "Signed in with GitHub" : "Continue with GitHub";
     var status = document.getElementById("wdiApiStatus");
     if (status && message) status.textContent = message;
