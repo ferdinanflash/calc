@@ -1281,3 +1281,94 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
 .wdi-public-search:disabled{opacity:.5}
 .wdi-public-explorer .wdi-table-wrap{margin-bottom:12px}
 @media(max-width:600px){.wdi-public-head{flex-direction:column}.wdi-public-head button{width:100%}}
+
+
+
+/* WoS Data Intelligence — fixed dark-surface contrast, independent of OS theme.
+   The modal surface stays dark in both light and dark browser preferences. */
+.wdi-modal{
+  --text:#f4f6fb;
+  --muted:#c2cad8;
+  --border:rgba(214,225,240,.2);
+  color:#f4f6fb;
+  width:min(1180px,100%);
+  max-width:1180px;
+  max-height:94vh;
+  background:#111722;
+}
+.wdi-modal .modal-title,
+.wdi-modal .wdi-subhead,
+.wdi-modal .wdi-table td,
+.wdi-modal .wdi-protocol-card b{
+  color:#f4f6fb;
+}
+.wdi-modal .modal-sub,
+.wdi-modal .wdi-hero p,
+.wdi-modal .wdi-note,
+.wdi-modal .wdi-footer-note,
+.wdi-modal .wdi-inline-note,
+.wdi-modal .wdi-cell-sub,
+.wdi-modal .wdi-metric span,
+.wdi-modal .wdi-protocol-card p{
+  color:#c2cad8;
+}
+.wdi-modal .wdi-status,
+.wdi-modal .wdi-empty{
+  color:#d7deea;
+  background:rgba(255,255,255,.055);
+  border-color:rgba(214,225,240,.24);
+}
+.wdi-modal .wdi-public-search{
+  color:#f4f6fb;
+  background:#1a2433;
+  border-color:rgba(214,225,240,.3);
+}
+.wdi-modal .wdi-public-search::placeholder{color:#aeb9ca;opacity:1}
+.wdi-modal .wdi-table-wrap{
+  border-color:rgba(214,225,240,.24);
+  background:#151e2b;
+}
+.wdi-modal .wdi-table{
+  color:#f4f6fb;
+  font-size:.78rem;
+}
+.wdi-modal .wdi-table th{
+  color:#baf5e9;
+  background:#202d3d;
+}
+.wdi-modal .wdi-table td{
+  color:#edf2f8;
+  border-bottom-color:rgba(214,225,240,.16);
+}
+.wdi-modal .wdi-table code{color:#a7f3e8}
+.wdi-modal .wdi-metric{
+  background:rgba(13,148,136,.12);
+  border-color:rgba(94,234,212,.3);
+}
+.wdi-modal .wdi-metric b{color:#baf5e9;font-size:1.35rem}
+.wdi-modal .wdi-file{color:#d2fff7}
+.wdi-modal input:focus-visible,
+.wdi-modal button:focus-visible{
+  outline:2px solid #5eead4;
+  outline-offset:2px;
+}
+@media(min-width:900px){
+  .wdi-modal{padding:24px 26px 14px}
+  .wdi-modal .modal-title{font-size:1.45rem}
+  .wdi-modal .modal-sub{font-size:.9rem}
+  .wdi-modal .wdi-hero{padding:22px}
+  .wdi-modal .wdi-hero h3{font-size:1.45rem}
+  .wdi-modal .wdi-hero p{font-size:.88rem}
+  .wdi-modal .wdi-eyebrow{font-size:.7rem}
+  .wdi-modal .wdi-subhead{font-size:.95rem}
+  .wdi-modal .wdi-note,
+  .wdi-modal .wdi-footer-note{font-size:.78rem}
+  .wdi-modal .wdi-table th,
+  .wdi-modal .wdi-table td{padding:10px 12px}
+  .wdi-modal .wdi-status{font-size:.84rem;padding:11px 13px}
+  .wdi-modal .wdi-public-search{font-size:.9rem;padding:12px 14px}
+}
+@media(max-width:760px){
+  .wdi-modal{max-height:96vh;padding:16px 12px 8px}
+  .wdi-modal .wdi-table{font-size:.72rem}
+}
