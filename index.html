@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="3475 Tools">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 <div class="wrap">
@@ -745,7 +745,7 @@
     <div class="modal-box modal-xl wdi-modal">
       <button class="modal-close" onclick="closeModal('wosIntelModal')">×</button>
       <div class="modal-title"><i class="bi bi-activity"></i> WoS Data Intelligence</div>
-      <div class="modal-sub">State 3475 · Local PCAP protocol analyzer · Parser 1.1.0</div>
+      <div class="modal-sub">State 3475 · Local PCAP protocol analyzer · Parser 1.2.0</div>
       <div class="wdi-hero">
         <div><span class="wdi-eyebrow">TRAFFIC RESEARCH / PILOT STATE</span><h3>Protocol Evidence Lab</h3>
         <p>Analisis file PCAP dari PCAPdroid langsung di browser. File capture tidak diunggah ke server.</p></div>
@@ -759,6 +759,17 @@
       </div>
       <div id="wdiStatus" class="wdi-status" role="status" aria-live="polite">Pilih file PCAP klasik untuk memulai analisis.</div>
       <div id="wdiResults"><div class="wdi-empty">Belum ada hasil analisis. Kamu dapat memilih kedua capture 11:35 dan 11:41 sekaligus.</div></div>
+      <div class="wdi-public-explorer">
+        <div class="wdi-public-head">
+          <div><div class="wdi-eyebrow">PUBLIC DATA / READ ONLY</div><div class="wdi-subhead">Player & Alliance Explorer</div>
+          <p class="wdi-note">Menampilkan identitas dan tag Alliance yang sudah teramati. Ini bukan profil lengkap atau roster resmi.</p></div>
+          <button type="button" class="mini-btn" id="wdiLoadPublicData"><i class="bi bi-cloud-download"></i> Load Supabase</button>
+        </div>
+        <div id="wdiPublicStatus" class="wdi-status" role="status" aria-live="polite">Data belum dimuat. Tekan Load Supabase untuk mengambil observasi publik.</div>
+        <input id="wdiPublicSearch" class="wdi-public-search" type="search" placeholder="Cari nickname, UID, State, atau Alliance…" disabled>
+        <div class="wdi-subhead">Players</div><div id="wdiPublicPlayers"><div class="wdi-empty">Belum ada data.</div></div>
+        <div class="wdi-subhead">Alliances</div><div id="wdiPublicAlliances"><div class="wdi-empty">Belum ada data.</div></div>
+      </div>
       <div class="wdi-protocol-grid">
         <div class="wdi-protocol-card">
           <span class="wdi-protocol-port">TCP / 30101</span><b>Binary game data</b>
@@ -770,7 +781,7 @@
         </div>
       </div>
       <div class="wdi-disclaimer"><i class="bi bi-shield-lock"></i><span>Versi awal mengidentifikasi kandidat record pertempuran, bukan direktori profil atau daftar anggota Alliance. Nama field belum dianggap sebagai bukti bahwa seluruh data profil, power, atau leaderboard tersedia. Tidak ada token, cookie, chat, atau raw packet yang disimpan.</span></div>
-      <div class="wdi-footer-note">Database schema has been prepared in a private Supabase schema. Secure ingestion and public dashboards will be enabled only after an authenticated collector is in place.</div>
+      <div class="wdi-footer-note">Identity-only observations are available in a read-only public Supabase dataset. Full profile ingestion remains a separate validated step.</div>
     </div>
   </div>
 
@@ -909,12 +920,12 @@
 <script defer src="js/hero-skill-data.js?v=1"></script>
 <script defer src="js/hero-formation.js?v=4"></script>
 <script defer src="js/main.js?v=9"></script>
-<script defer src="js/wos-intelligence.js?v=3"></script>
+<script defer src="js/wos-intelligence.js?v=4"></script>
 
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=50').then(function (reg) {
+    navigator.serviceWorker.register('./sw.js?v=51').then(function (reg) {
       // Optional: prompt when new SW waiting
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing;
