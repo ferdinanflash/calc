@@ -734,6 +734,53 @@
     }
   }
 
+  function wdiDelay(ms) {
+    return new Promise(function(resolve){ setTimeout(resolve, Math.max(500, ms)); });
+  }
+
+  async function wdiSyncExpeditionTroops(status) {
+    var endpoint = "https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-expedition-sync";
+    var offset = 0, total = 0, synced = 0, remaining = null, resetAt = null, attempts = 0;
+    while (attempts++ < 40) {
+      var limit = remaining === null ? 50 : (remaining > 0 ? Math.min(50, remaining) : 50);
+      var response = await fetch(endpoint, {
+        method:"POST",
+        headers:{ "apikey":SUPABASE_PUBLIC_KEY, "Authorization":"Bearer " + wdiAuthToken, "Content-Type":"application/json" },
+        body:JSON.stringify({ offset:offset, limit:limit })
+      });
+      var result = await response.json();
+      if (response.status === 429) {
+        var retryMs = Math.max(2000, Number(result.retryAfter || 60) * 1000);
+        if (status) status.textContent = "Batas API per menit tercapai. Melanjutkan otomatis dalam " + Math.ceil(retryMs / 1000) + " detik…";
+        await wdiDelay(retryMs);
+        remaining = null;
+        continue;
+      }
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "Expedition sync gagal (HTTP " + response.status + ").");
+      }
+      total = Number(result.total) || total;
+      offset = Number(result.nextOffset) || offset;
+      synced += Number(result.synced) || 0;
+      remaining = result.rateLimitRemaining == null ? null : Number(result.rateLimitRemaining);
+      resetAt = result.rateLimitReset == null ? null : Number(result.rateLimitReset);
+      if (status) status.textContent = "Sinkronisasi Expedition Troops: " + offset + "/" + total +
+        " Game ID (Chief ID), " + synced + " profil tersimpan. UID internal tidak digunakan sebagai Game ID.";
+      if (result.complete || offset >= total) {
+        return { total:total, synced:synced };
+      }
+      var nextBatchSize = Math.min(50, total - offset);
+      if (remaining !== null && remaining < nextBatchSize) {
+        var waitMs = resetAt ? (resetAt * 1000 - Date.now() + 1500) : 61000;
+        if (status) status.textContent = "Data tersimpan " + offset + "/" + total +
+          ". Menunggu reset kuota Whiteout Stats sebelum batch berikutnya…";
+        await wdiDelay(Math.max(2000, waitMs));
+        remaining = null;
+      }
+    }
+    throw new Error("Batas batch Expedition Troops tercapai. Jalankan Sync kembali untuk melanjutkan.");
+  }
+
   async function wdiSyncStats() {
     var status = document.getElementById("wdiApiStatus");
     var button = document.getElementById("wdiApiSync");
@@ -744,7 +791,7 @@
       var response = await fetch("https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-stats-sync", {
         method:"POST",
         headers:{ "apikey":SUPABASE_PUBLIC_KEY, "Authorization":"Bearer " + wdiAuthToken, "Content-Type":"application/json" },
-        body:JSON.stringify({ stateId:3475, playerUid:"144877615", allianceTag:"IDN" })
+        body:JSON.stringify({ stateId:3475, playerUid:"144877615" })
       });
       var result = await response.json();
       if (!response.ok || !result.ok) {
@@ -753,9 +800,12 @@
         throw new Error(detail);
       }
       var queued = (result.resources || []).filter(function(x){ return x.refresh === "queued" || x.refresh === "running"; }).length;
-      if (status) status.textContent = "Sinkronisasi selesai: " + result.synced + " sumber tersimpan (profil + lima aliansi + state + leaderboard)." +
-        (queued ? " " + queued + " sumber masih dalam antrean; data tersimpan tetap ditampilkan." : " Semua sumber sudah merespons.");
+      if (status) status.textContent = "Roster dan leaderboard tersimpan. Memulai sinkronisasi Expedition Troops untuk semua Game ID TAL…";
+      var expedition = await wdiSyncExpeditionTroops(status);
       await wdiLoadStats();
+      if (status) status.textContent = "Selesai. " + result.synced + " sumber utama + " + expedition.synced +
+        "/" + expedition.total + " profil Expedition Troops tersimpan." +
+        (queued ? " " + queued + " sumber utama masih dalam antrean." : "");
     } catch (error) {
       if (status) status.textContent = "Sinkronisasi gagal: " + (error && error.message ? error.message : String(error));
     } finally { if (button) button.disabled = !wdiAuthToken; }
