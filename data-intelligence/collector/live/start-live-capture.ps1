@@ -18,7 +18,7 @@ $resolvedOutput = [System.IO.Path]::GetFullPath($OutputPath)
 $outputDir = Split-Path $resolvedOutput -Parent
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 $logPath = Join-Path $outputDir "pcap-receiver.log"
-$receiverArgs = @("`"$receiver`"", "--host", "0.0.0.0", "--port", "$CollectorPort", "--output", "`"$resolvedOutput`"", "--idle-timeout", "20", "--max-mb", "128") -join " "
+$receiverArgs = @("`"$receiver`"", "--host", "0.0.0.0", "--port", "$CollectorPort", "--output", "`"$resolvedOutput`"", "--idle-timeout", "0", "--max-mb", "128") -join " "
 $proc = Start-Process -FilePath $pythonCmd.Source -ArgumentList $receiverArgs -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $logPath -RedirectStandardError ($logPath + ".err")
 Start-Sleep -Seconds 2
 if ($proc.HasExited) {
