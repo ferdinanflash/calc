@@ -1,0 +1,340 @@
+/* State 3475 — WoS Data Intelligence / local PCAP analyzer
+ * v1.0.0 — classic PCAP (raw IPv4/Ethernet), TCP reassembly, MessagePack evidence scan.
+ * Privacy: inspect only server->client TCP/30101. Never decode port 13321 (FPNN auth/chat).
+ */
+(function () {
+  "use strict";
+
+  var VERSION = "1.0.0";
+  var BATTLE_KEYS = [
+    "battle_type", "battlefield_id", "result", "side",
+    "atk_uid", "def_uid", "atk_kid", "def_kid",
+    "atk_nickName", "def_nickName", "atk_abbr", "def_abbr"
+  ];
+  var FILE_INPUT_ID = "wdiFiles";
+  var latestResult = null;
+
+  function u16(v, o, le) { return le ? v.getUint16(o, true) : v.getUint16(o, false); }
+  function u32(v, o, le) { return le ? v.getUint32(o, true) : v.getUint32(o, false); }
+  function readBytes(b, o, n) {
+    if (o < 0 || n < 0 || o + n > b.length) throw new Error("Truncated MessagePack value");
+    return b.subarray(o, o + n);
+  }
+  function decodeMsgPack(b, start, depth) {
+    depth = depth || 0;
+    if (depth > 20 || start >= b.length) throw new Error("MessagePack depth/bounds");
+    var p = start, t = b[p++], n, i, key, value, arr, obj, len, dv;
+    function need(x) { if (p + x > b.length) throw new Error("Truncated MessagePack value"); }
+    function str(x) {
+      need(x);
+      var out = new TextDecoder("utf-8", { fatal: false }).decode(b.subarray(p, p + x));
+      p += x; return out;
+    }
+    function bin(x) { need(x); var out = b.subarray(p, p + x); p += x; return out; }
+    function numberBytes(x, signed) {
+      need(x); dv = new DataView(b.buffer, b.byteOffset + p, x); p += x;
+      if (x === 1) return signed ? dv.getInt8(0) : dv.getUint8(0);
+      if (x === 2) return signed ? dv.getInt16(0, false) : dv.getUint16(0, false);
+      if (x === 4) return signed ? dv.getInt32(0, false) : dv.getUint32(0, false);
+      if (x === 8) {
+        var big = signed ? dv.getBigInt64(0, false) : dv.getBigUint64(0, false);
+        return Number(big);
+      }
+      throw new Error("Unsupported integer width");
+    }
+    function array(count) {
+      if (count > 4096) throw new Error("Array limit");
+      arr = [];
+      for (i = 0; i < count; i++) { var a = decodeMsgPack(b, p, depth + 1); arr.push(a.value); p = a.offset; }
+      return arr;
+    }
+    function map(count) {
+      if (count > 4096) throw new Error("Map limit");
+      obj = Object.create(null);
+      for (i = 0; i < count; i++) {
+        var k = decodeMsgPack(b, p, depth + 1); p = k.offset;
+        var v = decodeMsgPack(b, p, depth + 1); p = v.offset;
+        key = typeof k.value === "string" ? k.value : String(k.value);
+        obj[key] = v.value;
+      }
+      return obj;
+    }
+    if (t <= 0x7f) value = t;
+    else if (t >= 0xe0) value = t - 256;
+    else if ((t & 0xf0) === 0x80) value = map(t & 15);
+    else if ((t & 0xf0) === 0x90) value = array(t & 15);
+    else if ((t & 0xe0) === 0xa0) value = str(t & 31);
+    else {
+      switch (t) {
+        case 0xc0: value = null; break;
+        case 0xc2: value = false; break;
+        case 0xc3: value = true; break;
+        case 0xca:
+          need(4); dv = new DataView(b.buffer, b.byteOffset + p, 4); value = dv.getFloat32(0, false); p += 4; break;
+        case 0xcb:
+          need(8); dv = new DataView(b.buffer, b.byteOffset + p, 8); value = dv.getFloat64(0, false); p += 8; break;
+        case 0xcc: value = numberBytes(1, false); break;
+        case 0xcd: value = numberBytes(2, false); break;
+        case 0xce: value = numberBytes(4, false); break;
+        case 0xcf: value = numberBytes(8, false); break;
+        case 0xd0: value = numberBytes(1, true); break;
+        case 0xd1: value = numberBytes(2, true); break;
+        case 0xd2: value = numberBytes(4, true); break;
+        case 0xd3: value = numberBytes(8, true); break;
+        case 0xc4: need(1); n = b[p++]; value = bin(n); break;
+        case 0xc5: need(2); n = u16(new DataView(b.buffer, b.byteOffset + p, 2), 0, false); p += 2; value = bin(n); break;
+        case 0xc6: need(4); n = u32(new DataView(b.buffer, b.byteOffset + p, 4), 0, false); p += 4; value = bin(n); break;
+        case 0xd9: need(1); n = b[p++]; value = str(n); break;
+        case 0xda: need(2); n = u16(new DataView(b.buffer, b.byteOffset + p, 2), 0, false); p += 2; value = str(n); break;
+        case 0xdb: need(4); n = u32(new DataView(b.buffer, b.byteOffset + p, 4), 0, false); p += 4; if (n > 200000) throw new Error("String limit"); value = str(n); break;
+        case 0xdc: need(2); n = u16(new DataView(b.buffer, b.byteOffset + p, 2), 0, false); p += 2; value = array(n); break;
+        case 0xdd: need(4); n = u32(new DataView(b.buffer, b.byteOffset + p, 4), 0, false); p += 4; value = array(n); break;
+        case 0xde: need(2); n = u16(new DataView(b.buffer, b.byteOffset + p, 2), 0, false); p += 2; value = map(n); break;
+        case 0xdf: need(4); n = u32(new DataView(b.buffer, b.byteOffset + p, 4), 0, false); p += 4; value = map(n); break;
+        case 0xc7: case 0xc8: case 0xc9:
+          if (t === 0xc7) { need(2); n = b[p++]; p++; }
+          else if (t === 0xc8) { need(3); n = u16(new DataView(b.buffer, b.byteOffset + p, 2), 0, false); p += 3; }
+          else { need(5); n = u32(new DataView(b.buffer, b.byteOffset + p, 4), 0, false); p += 5; }
+          need(n); p += n; value = null; break;
+        case 0xd4: case 0xd5: case 0xd6: case 0xd7: case 0xd8:
+          n = 1 << (t - 0xd4); need(1 + n); p += 1 + n; value = null; break;
+        default: throw new Error("Unsupported MessagePack marker");
+      }
+    }
+    return { value: value, offset: p };
+  }
+
+  function readPcap(buffer) {
+    var b = new Uint8Array(buffer), v = new DataView(buffer);
+    if (b.length < 24) throw new Error("File terlalu pendek untuk PCAP.");
+    var magic = Array.prototype.slice.call(b, 0, 4).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+    var le = magic === "d4c3b2a1" || magic === "4d3cb2a1";
+    var supported = ["d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d"];
+    if (supported.indexOf(magic) < 0) {
+      if (magic === "0a0d0d0a") throw new Error("PCAPNG belum didukung pada parser v1. Silakan ekspor sebagai PCAP klasik dari PCAPdroid.");
+      throw new Error("Format file bukan PCAP klasik yang didukung.");
+    }
+    var linkType = u32(v, 20, le), off = 24, packets = 0, flows = Object.create(null);
+    var port30101Bytes = 0, port13321Bytes = 0, targetPackets = 0;
+    while (off + 16 <= b.length) {
+      var incl = u32(v, off + 8, le); off += 16;
+      if (incl > b.length - off) break;
+      var pkt = b.subarray(off, off + incl); off += incl; packets++;
+      var ipOff = linkType === 101 ? 0 : (linkType === 1 ? 14 : -1);
+      if (ipOff < 0 || pkt.length < ipOff + 20) continue;
+      if (linkType === 1) {
+        var ether = (pkt[12] << 8) | pkt[13];
+        while ((ether === 0x8100 || ether === 0x88a8) && ipOff + 4 < pkt.length) {
+          ether = (pkt[ipOff + 2] << 8) | pkt[ipOff + 3]; ipOff += 4;
+        }
+        if (ether !== 0x0800) continue;
+      }
+      if ((pkt[ipOff] >> 4) !== 4) continue;
+      var ihl = (pkt[ipOff] & 15) * 4;
+      if (pkt[ipOff + 9] !== 6 || ihl < 20 || pkt.length < ipOff + ihl + 20) continue;
+      var tcpOff = ipOff + ihl, srcPort = (pkt[tcpOff] << 8) | pkt[tcpOff + 1];
+      var dstPort = (pkt[tcpOff + 2] << 8) | pkt[tcpOff + 3];
+      var seq = ((pkt[tcpOff + 4] * 0x1000000) + (pkt[tcpOff + 5] << 16) + (pkt[tcpOff + 6] << 8) + pkt[tcpOff + 7]) >>> 0;
+      var tcpLen = (pkt[tcpOff + 12] >> 4) * 4, payloadOff = tcpOff + tcpLen;
+      if (payloadOff > pkt.length) continue;
+      var payload = pkt.subarray(payloadOff);
+      var key = [pkt[ipOff + 12],pkt[ipOff + 13],pkt[ipOff + 14],pkt[ipOff + 15]].join(".") + ":" + srcPort + ">" +
+        [pkt[ipOff + 16],pkt[ipOff + 17],pkt[ipOff + 18],pkt[ipOff + 19]].join(".") + ":" + dstPort;
+      if (!flows[key]) flows[key] = { key:key, srcPort:srcPort, dstPort:dstPort, segments:[] };
+      if (srcPort === 30101 || dstPort === 30101) {
+        targetPackets++;
+        if (payload.length) port30101Bytes += payload.length;
+        if (payload.length && srcPort === 30101) flows[key].segments.push({ seq:seq, data:payload });
+      } else if (srcPort === 13321 || dstPort === 13321) {
+        if (payload.length) port13321Bytes += payload.length;
+        // Deliberately do not retain or inspect this stream: FPNN capture contains auth/chat.
+      }
+    }
+    return { packets:packets, flows:flows, tcpFlowCount:Object.keys(flows).length,
+      port30101Bytes:port30101Bytes, port13321Bytes:port13321Bytes, targetPackets:targetPackets };
+  }
+
+  function reassemble(segments) {
+    segments.sort(function (a,b) { return a.seq - b.seq; });
+    var chunks = [], end = null, total = 0;
+    segments.forEach(function (s) {
+      if (!s.data.length) return;
+      var seq = s.seq, data = s.data;
+      if (end === null) { chunks.push(data); end = seq + data.length; total += data.length; return; }
+      if (seq + data.length <= end) return;
+      if (seq <= end) {
+        var tail = data.subarray(end - seq);
+        if (tail.length) { chunks.push(tail); total += tail.length; end += tail.length; }
+      } else {
+        // A gap is not silently joined: keep a separator so parser won't cross missing bytes.
+        chunks.push(new Uint8Array([0])); chunks.push(data); total += data.length + 1; end = seq + data.length;
+      }
+    });
+    var out = new Uint8Array(total), pos = 0;
+    chunks.forEach(function (c) { out.set(c, pos); pos += c.length; });
+    return out;
+  }
+
+  function countBytes(haystack, needle) {
+    var count = 0, from = 0;
+    while ((from = haystack.indexOf(needle, from)) !== -1) { count++; from += needle.length; }
+    return count;
+  }
+  function toSafeValue(v) {
+    if (v === null || v === undefined) return null;
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
+    return null;
+  }
+  function scanBattleMaps(stream) {
+    var records = [], seen = Object.create(null), fieldCounts = Object.create(null);
+    BATTLE_KEYS.forEach(function (k) { fieldCounts[k] = countBytes(stream, new TextEncoder().encode(k)); });
+    var checked = 0;
+    for (var i = 0; i < stream.length; i++) {
+      var marker = stream[i];
+      if (!((marker & 0xf0) === 0x80 || marker === 0xde || marker === 0xdf)) continue;
+      if (++checked > 25000) break;
+      try {
+        var decoded = decodeMsgPack(stream, i, 0), obj = decoded.value;
+        if (!obj || Array.isArray(obj) || typeof obj !== "object") continue;
+        var keys = Object.keys(obj), coverage = keys.filter(function (k) { return BATTLE_KEYS.indexOf(k) >= 0; });
+        if (coverage.length < 6 || !("battle_type" in obj) || !("result" in obj)) continue;
+        if (!("atk_uid" in obj || "def_uid" in obj)) continue;
+        var record = {
+          battlefield_id: toSafeValue(obj.battlefield_id),
+          battle_type: toSafeValue(obj.battle_type),
+          result: toSafeValue(obj.result),
+          side: toSafeValue(obj.side),
+          attacker_uid: toSafeValue(obj.atk_uid),
+          defender_uid: toSafeValue(obj.def_uid),
+          attacker_state_id: toSafeValue(obj.atk_kid),
+          defender_state_id: toSafeValue(obj.def_kid),
+          attacker_nickname: toSafeValue(obj.atk_nickName),
+          defender_nickname: toSafeValue(obj.def_nickName),
+          attacker_alliance: toSafeValue(obj.atk_abbr),
+          defender_alliance: toSafeValue(obj.def_abbr),
+          field_coverage: coverage,
+          source_offset: i
+        };
+        var fingerprint = [record.battlefield_id,record.battle_type,record.result,record.side,
+          record.attacker_uid,record.defender_uid,record.attacker_alliance,record.defender_alliance].join("|");
+        if (!seen[fingerprint]) { seen[fingerprint] = true; records.push(record); }
+      } catch (e) { /* Random binary offsets are expected during signature scanning. */ }
+    }
+    return { records:records, fieldCounts:fieldCounts, scannedOffsets:checked };
+  }
+
+  async function analyzeFile(file) {
+    var buffer = await file.arrayBuffer();
+    var parsed = readPcap(buffer), flows = Object.keys(parsed.flows), allRecords = [], counts = Object.create(null);
+    var msgpackFlows = 0, scanned = 0, payloadFromServer = 0;
+    flows.forEach(function (key) {
+      var flow = parsed.flows[key];
+      if (flow.srcPort !== 30101 || !flow.segments.length) return;
+      var stream = reassemble(flow.segments);
+      if (!stream.length) return;
+      payloadFromServer += stream.length;
+      var scan = scanBattleMaps(stream);
+      if (scan.records.length) msgpackFlows++;
+      scanned += scan.scannedOffsets;
+      scan.records.forEach(function (r) { allRecords.push(r); });
+      Object.keys(scan.fieldCounts).forEach(function (k) { counts[k] = (counts[k] || 0) + scan.fieldCounts[k]; });
+    });
+    return {
+      fileName:file.name, fileSize:file.size, packets:parsed.packets, tcpFlowCount:parsed.tcpFlowCount,
+      targetPackets:parsed.targetPackets, port30101PayloadBytes:parsed.port30101Bytes,
+      port30101ServerPayloadBytes:payloadFromServer, port13321PayloadBytes:parsed.port13321Bytes,
+      candidateRecordCount:allRecords.length, msgpackFlows:msgpackFlows, scannedOffsets:scanned,
+      fieldCounts:counts, records:allRecords, parserVersion:VERSION
+    };
+  }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? "—" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c];
+    });
+  }
+  function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
+  function renderResults(results) {
+    var root = document.getElementById("wdiResults"), exportBtn = document.getElementById("wdiExport");
+    if (!root) return;
+    var totalPackets = 0, totalBytes = 0, totalCandidates = 0, totalFlows = 0, rows = "";
+    results.forEach(function (r) {
+      totalPackets += r.packets; totalBytes += r.port30101ServerPayloadBytes;
+      totalCandidates += r.candidateRecordCount; totalFlows += r.tcpFlowCount;
+      rows += '<tr><td>' + esc(r.fileName) + '</td><td>' + fmt(r.packets) + '</td><td>' +
+        fmt(r.tcpFlowCount) + '</td><td>' + fmt(r.port30101ServerPayloadBytes) + '</td><td>' +
+        fmt(r.candidateRecordCount) + '</td></tr>';
+    });
+    var fields = Object.create(null);
+    results.forEach(function (r) {
+      Object.keys(r.fieldCounts).forEach(function (k) { fields[k] = (fields[k] || 0) + r.fieldCounts[k]; });
+    });
+    var fieldRows = Object.keys(fields).sort(function (a,b) { return fields[b] - fields[a]; }).map(function (k) {
+      return "<tr><td><code>" + esc(k) + "</code></td><td>" + fmt(fields[k]) + "</td></tr>";
+    }).join("");
+    root.innerHTML =
+      '<div class="wdi-metrics">' +
+      '<div class="wdi-metric"><b>' + fmt(totalPackets) + '</b><span>Packets</span></div>' +
+      '<div class="wdi-metric"><b>' + fmt(totalFlows) + '</b><span>TCP flows</span></div>' +
+      '<div class="wdi-metric"><b>' + fmt(totalBytes) + '</b><span>Port 30101 server payload</span></div>' +
+      '<div class="wdi-metric"><b>' + fmt(totalCandidates) + '</b><span>Battle-record candidates</span></div></div>' +
+      '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Capture</th><th>Packets</th><th>TCP flows</th><th>30101 bytes</th><th>Candidates</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="wdi-subhead">Observed MessagePack fields</div>' +
+      '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Field</th><th>Occurrences</th></tr></thead><tbody>' + fieldRows + '</tbody></table></div>' +
+      '<p class="wdi-note">Candidate records are heuristic MessagePack maps, not verified unique battles. Field names are observed protocol evidence; semantic meanings still require validation.</p>';
+    if (exportBtn) exportBtn.disabled = !results.length;
+  }
+
+  function getFiles() {
+    var input = document.getElementById(FILE_INPUT_ID);
+    return input && input.files ? Array.prototype.slice.call(input.files) : [];
+  }
+  async function runAnalysis() {
+    var files = getFiles(), status = document.getElementById("wdiStatus");
+    var btn = document.getElementById("wdiAnalyze");
+    if (!files.length) { if (status) status.textContent = "Pilih satu atau lebih file .pcap terlebih dahulu."; return; }
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = "Menganalisis capture secara lokal…";
+    try {
+      var results = [];
+      for (var i = 0; i < files.length; i++) results.push(await analyzeFile(files[i]));
+      latestResult = results;
+      renderResults(results);
+      if (status) status.textContent = "Selesai. File tidak diunggah ke server.";
+    } catch (err) {
+      if (status) status.textContent = "Gagal membaca capture: " + (err && err.message ? err.message : String(err));
+      var root = document.getElementById("wdiResults");
+      if (root) root.innerHTML = '<div class="wdi-empty">Format tidak didukung atau file rusak. Gunakan PCAP klasik dari PCAPdroid.</div>';
+    } finally { if (btn) btn.disabled = false; }
+  }
+  function exportResults() {
+    if (!latestResult) return;
+    var payload = {
+      product:"State 3475 WoS Data Intelligence",
+      parserVersion:VERSION,
+      generatedAt:new Date().toISOString(),
+      privacy:{ rawPacketsStored:false, fpnnPort13321Decoded:false, chatOrAuthExported:false },
+      captures:latestResult
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" });
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = "state-3475-wos-intelligence-analysis.json";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  window.wdiAnalyze = runAnalysis;
+  window.wdiExport = exportResults;
+  document.addEventListener("DOMContentLoaded", function () {
+    var input = document.getElementById(FILE_INPUT_ID);
+    var analyze = document.getElementById("wdiAnalyze");
+    var exportBtn = document.getElementById("wdiExport");
+    if (analyze) analyze.addEventListener("click", runAnalysis);
+    if (exportBtn) exportBtn.addEventListener("click", exportResults);
+    if (input) input.addEventListener("change", function () {
+      var label = document.getElementById("wdiFileLabel");
+      if (label) label.textContent = input.files.length ? input.files.length + " file dipilih" : "Belum ada file dipilih";
+      var status = document.getElementById("wdiStatus");
+      if (status) status.textContent = "File diproses di browser ini; tidak dikirim ke server.";
+    });
+  });
+})();
