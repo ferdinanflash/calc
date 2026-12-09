@@ -121,6 +121,8 @@ begin
   from wos_intelligence.alliance_observations
   group by state_id,alliance_tag;
 
+  perform wos_intelligence.refresh_public_player_profiles();
+
   return jsonb_build_object('captureId',v_capture_id,'fileSha256',v_sha,
     'battleRecordsInserted',v_records,'playerObservationsInserted',v_players,
     'allianceObservationsInserted',v_alliances);
