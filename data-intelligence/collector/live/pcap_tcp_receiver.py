@@ -67,7 +67,8 @@ def serve(host: str, port: int, output: Path, idle_timeout: float, max_bytes: in
     print(f"Listening on {host}:{port}; waiting for PCAPdroid TCP Exporter", flush=True)
     conn, peer = server.accept()
     print(f"Connected: {peer[0]}:{peer[1]}", flush=True)
-    conn.settimeout(idle_timeout)
+    if idle_timeout > 0:
+        conn.settimeout(idle_timeout)
     saved = dropped = total = 0
     try:
         global_header = recv_exact(conn, 24)
@@ -126,7 +127,7 @@ def main() -> int:
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=5124)
     parser.add_argument("--output", type=Path, default=Path("captures/wos-30101-live.pcap"))
-    parser.add_argument("--idle-timeout", type=float, default=20.0)
+    parser.add_argument("--idle-timeout", type=float, default=0.0)
     parser.add_argument("--max-mb", type=int, default=128)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or args.max_mb < 1:
