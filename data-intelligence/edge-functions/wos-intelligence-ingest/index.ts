@@ -157,8 +157,8 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin.rpc("wos_ingest_capture", { p_capture: capture });
     if (error) return reply(500, { error: "Database ingestion failed", detail: error.message });
     const captureId = isObject(data) ? data.captureId : null;
-    const { data: profileData, error: profileError } = await admin.schema("wos_intelligence").rpc(
-      "ingest_profile_snapshots",
+    const { data: profileData, error: profileError } = await admin.rpc(
+      "wos_ingest_profile_snapshots",
       { p_capture_id: captureId, p_players: capture.playerProfileObservations || [], p_alliances: capture.allianceProfileObservations || [] }
     );
     if (profileError) return reply(500, { error: "Profile snapshot ingestion failed", detail: profileError.message });
