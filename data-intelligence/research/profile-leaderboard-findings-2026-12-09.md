@@ -56,3 +56,31 @@ After each import, compare only safe field-name inventories and map shapes first
 ## Current conclusion
 
 The existing captures establish useful battle and player-identity metadata, but they do not yet establish profile-stat or leaderboard schemas. The next evidence needed is a clean, isolated capture of each target screen using the existing TCP/30101-only parser path.
+
+## Audit of the two earlier uploaded PCAPs (completed 2026-12-09)
+
+The two earlier raw captures were recovered from the user's Library and reprocessed locally using a metadata-only inspection pass over TCP/30101. The pass retained only allowlisted MessagePack field names, map shapes, packet counts, and byte counts; it did not print, persist, or upload record values. TCP/13321 payloads were counted and immediately discarded.
+
+| Capture | Packets | TCP/30101 packets | TCP/30101 payload | Reassembled server bytes | TCP/13321 payload (metadata only) |
+|---|---:|---:|---:|---:|---:|
+| PCAPdroid_09_Dec_11_35_46.pcap | 1,569 | 261 | 229,633 B | 224,523 B | 78,366 B |
+| PCAPdroid_09_Dec_11_41_09.pcap | 2,056 | 362 | 367,292 B | 361,429 B | 80,207 B |
+
+The field inventory in both older captures is materially the same as the later 30101 capture: battle participant identifiers (atk_uid, def_uid, atk_kid, def_kid), nicknames/alliance tags (atk_nickName, def_nickName, atk_abbr, def_abbr), battle fields (battle_type, battlefield_id, result, side), and map-object identity keys (uid, nickName, abbr, mapobj_type). The map-object player shape mapobj_type|nickName|uid occurs once in each of these captures. The older captures also contain map shapes with player, from_uid, and build_type, but no observed field names for Hero Power, Total Hero Power, rank, furnace level, hero roster, or alliance power/rank.
+
+The 11:33:38 CSV is a flow/traffic summary, not a packet payload capture. It confirms that TCP/30101 and TCP/13321 traffic overlapped during the session, but it cannot reveal profile or leaderboard schemas.
+
+### Cross-capture conclusion
+
+**No additional capture is needed to complete the audit of the files already supplied.** The two earlier PCAPs have now been rechecked, and they do not add the missing profile-stat or leaderboard fields. The existing evidence is sufficient to conclude that the supplied captures expose battle/player identity metadata through the currently permitted TCP/30101 parser path, but do not expose a supported profile-stat or leaderboard schema.
+
+A separate limitation remains: the first two captures were originally ingested with parser 1.2.0, so their safe key-name diagnostics are not present in the database rows. The offline audit above establishes the names without changing those historical database rows. No re-import is necessary just to document this result.
+
+### Completion status
+
+- [x] Recover and audit both earlier uploaded PCAP files.
+- [x] Recheck the latest parser 1.3/1.4 sanitized analysis outputs.
+- [x] Compare the safe field inventory and map shapes across captures.
+- [x] Confirm no observed profile-stat or leaderboard field names.
+- [x] Preserve the TCP/13321 metadata-only privacy boundary.
+- [ ] Implement profile-stat/leaderboard extraction — blocked until a permitted source capture actually contains those fields.
