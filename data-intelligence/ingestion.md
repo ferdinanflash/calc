@@ -18,6 +18,12 @@ Endpoint:
 
 `https://pwqkpeykjyujhnreleax.supabase.co/functions/v1/wos-intelligence-ingest`
 
+For a Windows PC, the repository includes `collector/ingest/ingest-wos-intelligence.ps1`. Run it from PowerShell with the exported JSON file; it prompts for the service-role JWT as a hidden secure-string input:
+
+```powershell
+.\data-intelligence\collector\ingest\ingest-wos-intelligence.ps1 -JsonPath .\state-3475-wos-intelligence-analysis.json
+```
+
 Trusted backend example (use a secret manager or environment variables; do not paste real keys into source control):
 
 ```bash
