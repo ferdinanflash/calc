@@ -52,7 +52,7 @@ This flow was observed to use FPNN and contains authentication/chat-related traf
 
 ## Known limits
 
-The captures do **not** provide a complete profile response or a complete alliance page response in the currently parsed 30101 stream. The user interactions included opening player and alliance pages, but the fields extracted from 30101 are limited to participant identity and alliance tags. The 13321 stream remains excluded from content decoding because it may contain authentication or private conversation data.
+The captures do **not** provide a complete profile response or a complete alliance page response in the currently parsed 30101 stream. The user interactions included opening player and alliance pages, but the fields extracted from 30101 are limited to participant identity and alliance tags. The 13321 stream remains excluded from content decoding because it may contain authentication or private conversation data. Metadata shows 77,698 server-to-client payload bytes in the first capture and 79,470 in the second; these bytes are not decoded or stored.
 
 The captures do **not** prove availability of:
 
