@@ -5,7 +5,7 @@ The `wos-intelligence-ingest` Supabase Edge Function is deployed with JWT verifi
 ## Authorization boundary
 
 - The Edge Function requires a valid JWT whose `role` claim is `service_role`.
-- The function additionally validates the payload and accepts only parser version `1.2.0`.
+- The function additionally validates the payload and accepts parser versions `1.2.0`, `1.3.0`, and `1.4.0`.
 - It calls `public.wos_ingest_capture(jsonb)`, which is executable only by `service_role`.
 - The static CALC website uses only the Supabase publishable key for read-only access to `public.wos_public_players` and `public.wos_public_alliances`.
 - Never place a service-role JWT/key in `index.html`, browser JavaScript, a downloadable JSON file, or a public repository.
@@ -38,8 +38,8 @@ The service-role credential must remain on a trusted server or a local machine c
 
 ## Data handling
 
-- Only validated parsed candidate records, player identity observations, and alliance tags are stored.
+- Only validated parsed candidate records, player identity observations, alliance tags, and safe field-name diagnostics are stored.
 - The raw PCAP bytes are never sent to this endpoint.
 - TCP/13321 content is excluded from the parser and payload.
 - Re-importing the same file SHA-256 replaces that capture's parsed observations instead of duplicating them.
-- The public projection is rebuilt from the private evidence tables after a successful import.
+- The public player projection is rebuilt from private evidence after a successful import. Canonical battle facts are deduplicated across captures by battlefield, battle type, result, side, and both participants' `(state_id, player_uid)` identities; nicknames and alliance labels are mutable attributes, not identity keys. Safe MessagePack field-name counts and map shapes are stored as diagnostics.
