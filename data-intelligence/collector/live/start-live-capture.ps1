@@ -51,10 +51,29 @@ Write-Host "Capture is active. Stop it from PCAPdroid when finished."
 Write-Host "Waiting for PCAPdroid to disconnect and finalize the filtered capture..."
 Wait-Process -Id $proc.Id
 $proc.Refresh()
-if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $resolvedOutput)) {
+
+# Validate the actual output rather than relying solely on Process.ExitCode,
+# which can be unavailable/null on some PowerShell process-object lifecycles.
+$receiverExitCode = $null
+try { $receiverExitCode = $proc.ExitCode } catch { }
+$validPcap = $false
+if (Test-Path -LiteralPath $resolvedOutput) {
+    $file = Get-Item -LiteralPath $resolvedOutput
+    if ($file.Length -ge 24) {
+        $stream = [System.IO.File]::OpenRead($resolvedOutput)
+        try {
+            $magic = New-Object byte[] 4
+            $read = $stream.Read($magic, 0, 4)
+            $hex = [BitConverter]::ToString($magic)
+            $validPcap = ($read -eq 4 -and @("D4-C3-B2-A1", "A1-B2-C3-D4", "4D-3C-B2-A1", "A1-B2-3C-4D") -contains $hex)
+        }
+        finally { $stream.Dispose() }
+    }
+}
+if (-not $validPcap -or ($null -ne $receiverExitCode -and $receiverExitCode -ne 0)) {
     Get-Content $logPath -ErrorAction SilentlyContinue
     Get-Content ($logPath + ".err") -ErrorAction SilentlyContinue
-    throw "Capture receiver did not produce a valid filtered PCAP."
+    throw "Capture receiver did not produce a valid filtered PCAP (exit code: $receiverExitCode)."
 }
 
 Write-Host "Capture complete. Starting local parse and secure Supabase ingestion..."
