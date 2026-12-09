@@ -1,6 +1,9 @@
 name: WoS game endpoint TCP probe
 
 on:
+  push:
+    paths:
+      - ".github/workflows/wos-game-endpoint-probe.yml"
   workflow_dispatch:
   schedule:
     - cron: "17 * * * *"
