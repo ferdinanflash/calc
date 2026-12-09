@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="3475 Tools">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
 <div class="wrap">
@@ -121,6 +121,9 @@
     <div class="menu-grid">
       <button class="menu-card ascii" onclick="openModal('asciiModal')">
         <span class="menu-icon"><i class="bi bi-braces-asterisk"></i></span><span>ASCII Art</span><small>Copy art for World Chat</small>
+      </button>
+      <button class="menu-card wos-intelligence" onclick="openModal('wosIntelModal')">
+        <span class="menu-icon"><i class="bi bi-activity"></i></span><span>WoS Data Intelligence</span><small>Analyze game traffic · State 3475</small>
       </button>
     </div>
   </section>
@@ -737,6 +740,40 @@
     </div>
   </div>
 
+  <!-- WOS DATA INTELLIGENCE -->
+  <div class="modal" id="wosIntelModal" aria-hidden="true">
+    <div class="modal-box modal-xl wdi-modal">
+      <button class="modal-close" onclick="closeModal('wosIntelModal')">×</button>
+      <div class="modal-title"><i class="bi bi-activity"></i> WoS Data Intelligence</div>
+      <div class="modal-sub">State 3475 · Local PCAP protocol analyzer · Parser 1.0.0</div>
+      <div class="wdi-hero">
+        <div><span class="wdi-eyebrow">TRAFFIC RESEARCH / PILOT STATE</span><h3>Protocol Evidence Lab</h3>
+        <p>Analisis file PCAP dari PCAPdroid langsung di browser. File capture tidak diunggah ke server.</p></div>
+        <span class="wdi-state-mark">3475</span>
+      </div>
+      <div class="wdi-upload">
+        <label class="wdi-file" for="wdiFiles"><i class="bi bi-file-earmark-arrow-up"></i><span id="wdiFileLabel">Pilih file PCAP</span></label>
+        <input id="wdiFiles" type="file" accept=".pcap,.cap,application/vnd.tcpdump.pcap" multiple>
+        <button type="button" class="mini-btn" id="wdiAnalyze"><i class="bi bi-search"></i> Analyze Capture</button>
+        <button type="button" class="mini-btn" id="wdiExport" disabled><i class="bi bi-download"></i> Export JSON</button>
+      </div>
+      <div id="wdiStatus" class="wdi-status" role="status" aria-live="polite">Pilih file PCAP klasik untuk memulai analisis.</div>
+      <div id="wdiResults"><div class="wdi-empty">Belum ada hasil analisis. Kamu dapat memilih kedua capture 11:35 dan 11:41 sekaligus.</div></div>
+      <div class="wdi-protocol-grid">
+        <div class="wdi-protocol-card">
+          <span class="wdi-protocol-port">TCP / 30101</span><b>Binary game data</b>
+          <p>Parser melakukan TCP reassembly dan mencari struktur MessagePack dengan field battle/player yang teramati.</p>
+        </div>
+        <div class="wdi-protocol-card wdi-muted-card">
+          <span class="wdi-protocol-port">TCP / 13321</span><b>FPNN — excluded</b>
+          <p>Stream ini sengaja tidak dibaca atau diekspor karena capture sebelumnya memuat autentikasi dan percakapan.</p>
+        </div>
+      </div>
+      <div class="wdi-disclaimer"><i class="bi bi-shield-lock"></i><span>Versi awal mengidentifikasi kandidat record pertempuran, bukan direktori profil atau daftar anggota Alliance. Nama field belum dianggap sebagai bukti bahwa seluruh data profil, power, atau leaderboard tersedia. Tidak ada token, cookie, chat, atau raw packet yang disimpan.</span></div>
+      <div class="wdi-footer-note">Database schema has been prepared in a private Supabase schema. Secure ingestion and public dashboards will be enabled only after an authenticated collector is in place.</div>
+    </div>
+  </div>
+
   <!-- ASCII ART MODAL -->
   <div class="modal" id="asciiModal" aria-hidden="true">
     <div class="modal-box modal-xl">
@@ -872,11 +909,12 @@
 <script defer src="js/hero-skill-data.js?v=1"></script>
 <script defer src="js/hero-formation.js?v=4"></script>
 <script defer src="js/main.js?v=9"></script>
+<script defer src="js/wos-intelligence.js?v=1"></script>
 
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js?v=47').then(function (reg) {
+    navigator.serviceWorker.register('./sw.js?v=48').then(function (reg) {
       // Optional: prompt when new SW waiting
       reg.addEventListener('updatefound', function () {
         var nw = reg.installing;
