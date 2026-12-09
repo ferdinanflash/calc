@@ -1,0 +1,25 @@
+name: WoS collector parser checks
+
+on:
+  push:
+    paths:
+      - "data-intelligence/collector/live/**"
+      - "tests/test_wos_intelligence_parser.py"
+      - ".github/workflows/wos-collector-check.yml"
+  pull_request:
+    paths:
+      - "data-intelligence/collector/live/**"
+      - "tests/test_wos_intelligence_parser.py"
+      - ".github/workflows/wos-collector-check.yml"
+
+jobs:
+  parser-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r data-intelligence/collector/live/requirements.txt
+      - run: python -m py_compile data-intelligence/collector/live/pcap_tcp_receiver.py data-intelligence/collector/live/parse_and_ingest.py
+      - run: python -m unittest tests.test_wos_intelligence_parser -v
