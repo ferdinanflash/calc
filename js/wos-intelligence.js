@@ -771,8 +771,7 @@
       if (result.complete || offset >= total) {
         return { total:total, synced:synced };
       }
-      var nextBatchSize = Math.min(50, total - offset);
-      if (remaining !== null && remaining < nextBatchSize) {
+      if (remaining !== null && remaining <= 0) {
         var waitMs = resetAt ? (resetAt * 1000 - Date.now() + 1500) : 61000;
         if (status) status.textContent = "Data tersimpan " + offset + "/" + total +
           ". Menunggu reset kuota Whiteout Stats sebelum batch berikutnya…";
