@@ -576,7 +576,8 @@
       var result = await response.json();
       if (!response.ok || !result.access_token) throw new Error(result.msg || result.message || result.error_description || "OAuth callback gagal (HTTP " + response.status + ").");
       wdiAuthToken = result.access_token;
-      wdiSetSignedIn("Login GitHub berhasil. Memuat snapshot State 3475…");\n      await wdiLoadStats();
+      wdiSetSignedIn("Login GitHub berhasil. Memuat snapshot State 3475…");
+      await wdiLoadStats();
     } catch (error) {
       wdiAuthToken = null;
       if (status) status.textContent = "Login GitHub gagal: " + (error && error.message ? error.message : String(error));
