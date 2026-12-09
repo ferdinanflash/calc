@@ -1450,3 +1450,14 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
   #wosIntelModal .wdi-public-explorer .wdi-table th,
   #wosIntelModal .wdi-public-explorer .wdi-table td{padding:11px 13px}
 }
+
+
+/* Whiteout Stats authenticated sync panel */
+.wdi-api-sync{margin:16px 0;padding:15px;border:1px solid rgba(45,212,191,.32);border-radius:13px;background:linear-gradient(145deg,rgba(13,148,136,.1),rgba(255,255,255,.02))}
+.wdi-api-login{display:grid;grid-template-columns:1.2fr 1.2fr auto auto auto;gap:8px;align-items:center;margin:10px 0}
+.wdi-api-login input{min-width:0;width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:#0d131e;color:#f4fffd;font:inherit;font-size:.76rem}
+.wdi-api-login button{white-space:nowrap}
+.wdi-api-login button:disabled{opacity:.4;cursor:not-allowed}
+.wdi-api-sync .wdi-status{overflow-wrap:anywhere}
+@media(max-width:760px){.wdi-api-login{grid-template-columns:1fr 1fr}.wdi-api-login button:last-child{grid-column:1/-1}}
+@media(max-width:480px){.wdi-api-login{grid-template-columns:1fr}.wdi-api-login button{width:100%}}
