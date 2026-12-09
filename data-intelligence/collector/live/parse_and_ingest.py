@@ -127,6 +127,8 @@ def main():
         token=os.environ.get("WOS_SERVICE_ROLE_JWT","").strip() or getpass.getpass("Supabase service-role JWT (hidden input): ").strip()
         if not token: raise RuntimeError("No JWT supplied; JSON saved but not uploaded.")
         body=json.dumps(payload,ensure_ascii=False,separators=(",",":")).encode()
+        if len(body)>4_800_000:
+            raise RuntimeError("Sanitized payload exceeds the safe ingestion limit; shorten the capture session and retry.")
         req=urllib.request.Request(EDGE_URL,data=body,method="POST",headers={"Authorization":"Bearer "+token,"apikey":token,"Content-Type":"application/json","Accept":"application/json"})
         try:
             with urllib.request.urlopen(req,timeout=90) as response: print(json.dumps(json.loads(response.read().decode()),ensure_ascii=False,indent=2))
