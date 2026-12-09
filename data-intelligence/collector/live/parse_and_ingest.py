@@ -139,12 +139,12 @@ def scan(stream):
                 total_hero_power, total_hero_field = pick_int(fields, {"totalheropower", "heropowertotal"})
                 furnace, furnace_field = pick_int(fields, {"furnacelevel", "furnacelv", "furnacelevelnum"})
                 if uid_value and state_value and any(v is not None for v in (rank, hero_power, total_hero_power, furnace)):
-                    player_profiles.append({"state_id": state_value, "player_uid": uid_value, "player_rank": rank, "hero_power": hero_power, "total_hero_power": total_hero_power, "furnace_level": furnace, "source_field_names": [x for x in (rank_field, hero_field, total_hero_field, furnace_field) if x], "source_offset": off})
+                    player_profiles.append({"state_id": state_value, "player_uid": uid_value, "player_rank": rank, "hero_power": hero_power, "total_hero_power": total_hero_power, "furnace_level": furnace, "source_field_names": [x.split(".")[-1] for x in (rank_field, hero_field, total_hero_field, furnace_field) if x], "source_offset": off})
                 alliance_tag = next((v for k, v in fields.items() if k.lower().split(".")[-1] in ("abbr", "alliance_tag", "alliancetag") and isinstance(v, str) and 0 < len(v) <= 24), None)
                 alliance_power, alliance_power_field = pick_int(fields, {"alliancepower", "totalalliancepower"})
                 alliance_rank, alliance_rank_field = pick_int(fields, {"alliancerank"})
                 if state_value and alliance_tag and (alliance_power is not None or alliance_rank is not None):
-                    alliance_profiles.append({"state_id": state_value, "alliance_tag": alliance_tag, "alliance_rank": alliance_rank, "alliance_power": alliance_power, "source_field_names": [x for x in (alliance_rank_field, alliance_power_field) if x], "source_offset": off})
+                    alliance_profiles.append({"state_id": state_value, "alliance_tag": alliance_tag, "alliance_rank": alliance_rank, "alliance_power": alliance_power, "source_field_names": [x.split(".")[-1] for x in (alliance_rank_field, alliance_power_field) if x], "source_offset": off})
             if obj.get("mapobj_type")==1 and isinstance(uid,int) and uid>0 and isinstance(nick,str) and len(nick)<=96:
                 fp=(uid,nick)
                 if fp not in map_seen:
