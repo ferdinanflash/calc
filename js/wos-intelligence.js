@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   var BATTLE_KEYS = [
     "battle_type", "battlefield_id", "result", "side",
     "atk_uid", "def_uid", "atk_kid", "def_kid",
@@ -195,6 +195,7 @@
   }
   function scanBattleMaps(stream) {
     var records = [], seen = Object.create(null), fieldCounts = Object.create(null);
+    var playerMapObservations = [], playerMapSeen = Object.create(null);
     BATTLE_KEYS.forEach(function (k) { fieldCounts[k] = countBytes(stream, new TextEncoder().encode(k)); });
     var checked = 0;
     for (var i = 0; i < stream.length; i++) {
@@ -205,6 +206,18 @@
         var decoded = decodeMsgPack(stream, i, 0), obj = decoded.value;
         if (!obj || Array.isArray(obj) || typeof obj !== "object") continue;
         var keys = Object.keys(obj), coverage = keys.filter(function (k) { return BATTLE_KEYS.indexOf(k) >= 0; });
+        if (obj.mapobj_type === 1 && typeof obj.uid === "number" && obj.uid > 0 &&
+            typeof obj.nickName === "string" && obj.nickName.length <= 96) {
+          var mapFingerprint = [obj.uid, obj.nickName].join("|");
+          if (!playerMapSeen[mapFingerprint]) {
+            playerMapSeen[mapFingerprint] = true;
+            playerMapObservations.push({
+              player_uid: obj.uid, state_id: null, nickname: obj.nickName,
+              alliance_tag: typeof obj.abbr === "string" ? obj.abbr : null,
+              evidence_type: "map_object", source_offset: i
+            });
+          }
+        }
         if (coverage.length < 6 || !("battle_type" in obj) || !("result" in obj)) continue;
         if (!("atk_uid" in obj || "def_uid" in obj)) continue;
         var record = {
@@ -228,12 +241,45 @@
         if (!seen[fingerprint]) { seen[fingerprint] = true; records.push(record); }
       } catch (e) { /* Random binary offsets are expected during signature scanning. */ }
     }
-    return { records:records, fieldCounts:fieldCounts, scannedOffsets:checked };
+    return { records:records, playerMapObservations:playerMapObservations,
+      fieldCounts:fieldCounts, scannedOffsets:checked };
+  }
+
+  function buildEntityObservations(records, mapObjects) {
+    var players = Object.create(null), alliances = Object.create(null);
+    function addPlayer(uid, stateId, nickname, allianceTag, evidenceType, offset) {
+      if (typeof uid !== "number" || uid <= 0) return;
+      var fingerprint = [stateId, uid, nickname || "", allianceTag || ""].join("|");
+      if (!players[fingerprint]) players[fingerprint] = {
+        player_uid:uid, state_id:stateId, nickname:nickname,
+        alliance_tag:allianceTag, evidence_type:evidenceType, source_offset:offset
+      };
+    }
+    function addAlliance(stateId, tag, offset) {
+      if (typeof stateId !== "number" || typeof tag !== "string" || !tag) return;
+      var fingerprint = [stateId, tag].join("|");
+      if (!alliances[fingerprint]) alliances[fingerprint] = {
+        state_id:stateId, alliance_tag:tag, evidence_type:"battle_participant", source_offset:offset
+      };
+    }
+    records.forEach(function (r) {
+      addPlayer(r.attacker_uid, r.attacker_state_id, r.attacker_nickname,
+        r.attacker_alliance, "battle_participant", r.source_offset);
+      addPlayer(r.defender_uid, r.defender_state_id, r.defender_nickname,
+        r.defender_alliance, "battle_participant", r.source_offset);
+      addAlliance(r.attacker_state_id, r.attacker_alliance, r.source_offset);
+      addAlliance(r.defender_state_id, r.defender_alliance, r.source_offset);
+    });
+    (mapObjects || []).forEach(function (p) {
+      addPlayer(p.player_uid, p.state_id, p.nickname, p.alliance_tag, p.evidence_type, p.source_offset);
+    });
+    return { players:Object.keys(players).map(function(k){return players[k];}),
+      alliances:Object.keys(alliances).map(function(k){return alliances[k];}) };
   }
 
   async function analyzeFile(file) {
     var buffer = await file.arrayBuffer();
-    var parsed = readPcap(buffer), flows = Object.keys(parsed.flows), allRecords = [], counts = Object.create(null);
+    var parsed = readPcap(buffer), flows = Object.keys(parsed.flows), allRecords = [], allMapObjects = [], counts = Object.create(null);
     var msgpackFlows = 0, scanned = 0, payloadFromServer = 0;
     flows.forEach(function (key) {
       var flow = parsed.flows[key];
@@ -245,14 +291,18 @@
       if (scan.records.length) msgpackFlows++;
       scanned += scan.scannedOffsets;
       scan.records.forEach(function (r) { allRecords.push(r); });
+      (scan.playerMapObservations || []).forEach(function (p) { allMapObjects.push(p); });
       Object.keys(scan.fieldCounts).forEach(function (k) { counts[k] = (counts[k] || 0) + scan.fieldCounts[k]; });
     });
+    var entities = buildEntityObservations(allRecords, allMapObjects);
     return {
       fileName:file.name, fileSize:file.size, packets:parsed.packets, tcpFlowCount:parsed.tcpFlowCount,
       targetPackets:parsed.targetPackets, port30101PayloadBytes:parsed.port30101Bytes,
       port30101ServerPayloadBytes:payloadFromServer, port13321PayloadBytes:parsed.port13321Bytes,
       candidateRecordCount:allRecords.length, msgpackFlows:msgpackFlows, scannedOffsets:scanned,
-      fieldCounts:counts, records:allRecords, parserVersion:VERSION
+      fieldCounts:counts, records:allRecords,
+      playerObservations:entities.players, allianceObservations:entities.alliances,
+      parserVersion:VERSION
     };
   }
 
@@ -280,16 +330,53 @@
     var fieldRows = Object.keys(fields).sort(function (a,b) { return fields[b] - fields[a]; }).map(function (k) {
       return "<tr><td><code>" + esc(k) + "</code></td><td>" + fmt(fields[k]) + "</td></tr>";
     }).join("");
+    var players = Object.create(null), alliances = Object.create(null), battleRows = "";
+    results.forEach(function (r) {
+      (r.playerObservations || []).forEach(function (p) {
+        var k = [p.state_id,p.player_uid,p.nickname || "",p.alliance_tag || ""].join("|");
+        if (!players[k]) players[k] = p;
+      });
+      (r.allianceObservations || []).forEach(function (a) {
+        var k = [a.state_id,a.alliance_tag].join("|");
+        if (!alliances[k]) alliances[k] = a;
+      });
+      (r.records || []).forEach(function (b) {
+        battleRows += '<tr><td>' + esc(b.battle_type) + '</td><td>' + esc(b.battlefield_id) +
+          '</td><td>' + esc(b.attacker_nickname) + '<small class="wdi-cell-sub">' + esc(b.attacker_alliance) +
+          ' · ' + esc(b.attacker_state_id) + '</small></td><td>' + esc(b.defender_nickname) +
+          '<small class="wdi-cell-sub">' + esc(b.defender_alliance) + ' · ' + esc(b.defender_state_id) +
+          '</small></td><td>' + esc(b.result) + '</td></tr>';
+      });
+    });
+    var playerRows = Object.keys(players).map(function(k) {
+      var p = players[k];
+      return '<tr><td>' + esc(p.nickname) + '</td><td><code>' + esc(p.player_uid) +
+        '</code></td><td>' + esc(p.state_id) + '</td><td>' + esc(p.alliance_tag) +
+        '</td><td>' + esc(p.evidence_type) + '</td></tr>';
+    }).join("");
+    var allianceRows = Object.keys(alliances).map(function(k) {
+      var a = alliances[k];
+      return '<tr><td>' + esc(a.state_id) + '</td><td><b>' + esc(a.alliance_tag) + '</b></td><td>' +
+        esc(a.evidence_type) + '</td></tr>';
+    }).join("");
     root.innerHTML =
       '<div class="wdi-metrics">' +
       '<div class="wdi-metric"><b>' + fmt(totalPackets) + '</b><span>Packets</span></div>' +
       '<div class="wdi-metric"><b>' + fmt(totalFlows) + '</b><span>TCP flows</span></div>' +
       '<div class="wdi-metric"><b>' + fmt(totalBytes) + '</b><span>Port 30101 server payload</span></div>' +
-      '<div class="wdi-metric"><b>' + fmt(totalCandidates) + '</b><span>Battle-record candidates</span></div></div>' +
+      '<div class="wdi-metric"><b>' + fmt(totalCandidates) + '</b><span>Battle-record candidates</span></div>' +
+      '<div class="wdi-metric"><b>' + fmt(Object.keys(players).length) + '</b><span>Player observations</span></div>' +
+      '<div class="wdi-metric"><b>' + fmt(Object.keys(alliances).length) + '</b><span>Alliance tags</span></div></div>' +
       '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Capture</th><th>Packets</th><th>TCP flows</th><th>30101 bytes</th><th>Candidates</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="wdi-subhead">Player observations <span class="wdi-inline-note">· identity fields only</span></div>' +
+      '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Nickname</th><th>Player UID</th><th>State</th><th>Alliance</th><th>Evidence</th></tr></thead><tbody>' + playerRows + '</tbody></table></div>' +
+      '<div class="wdi-subhead">Alliance tags observed <span class="wdi-inline-note">· not full member rosters</span></div>' +
+      '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>State</th><th>Alliance tag</th><th>Evidence</th></tr></thead><tbody>' + allianceRows + '</tbody></table></div>' +
+      '<div class="wdi-subhead">Battle / map event candidates</div>' +
+      '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Type</th><th>Battlefield</th><th>Attacker</th><th>Defender</th><th>Result</th></tr></thead><tbody>' + battleRows + '</tbody></table></div>' +
       '<div class="wdi-subhead">Observed MessagePack fields</div>' +
       '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Field</th><th>Occurrences</th></tr></thead><tbody>' + fieldRows + '</tbody></table></div>' +
-      '<p class="wdi-note">Candidate records are heuristic MessagePack maps, not verified unique battles. Field names are observed protocol evidence; semantic meanings still require validation.</p>';
+      '<p class="wdi-note">Player observations are extracted from visible battle participant maps and map objects. Repeated or conflicting names for one UID are retained as separate observations; no canonical profile or power value is inferred. Battle maps remain heuristic candidates pending protocol validation.</p>';
     if (exportBtn) exportBtn.disabled = !results.length;
   }
 
