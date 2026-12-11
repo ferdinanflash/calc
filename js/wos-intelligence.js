@@ -365,7 +365,7 @@
     results.forEach(function (r) {
       totalPackets += r.packets; totalBytes += r.port30101ServerPayloadBytes;
       totalCandidates += r.candidateRecordCount; totalFlows += r.tcpFlowCount;
-      rows += '<tr><td>' + esc(r.fileName) + '</td><td>' + fmt(r.packets) + '</td><td>' +
+      rows += '<tr><td>' + esc(r.fileName) + '</td><td>' + esc(r.captureFormat || "pcap") + '</td><td>' + fmt(r.packets) + '</td><td>' +
         fmt(r.tcpFlowCount) + '</td><td>' + fmt(r.port30101ServerPayloadBytes) + '</td><td>' +
         fmt(r.candidateRecordCount) + '</td></tr>';
     });
@@ -420,7 +420,7 @@
       '<div class="wdi-metric"><b>' + fmt(totalCandidates) + '</b><span>Battle-record candidates</span></div>' +
       '<div class="wdi-metric"><b>' + fmt(Object.keys(players).length) + '</b><span>Player observations</span></div>' +
       '<div class="wdi-metric"><b>' + fmt(Object.keys(alliances).length) + '</b><span>Alliance tags</span></div></div>' +
-      '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Capture</th><th>Packets</th><th>TCP flows</th><th>30101 bytes</th><th>Candidates</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Capture</th><th>Format</th><th>Packets</th><th>TCP flows</th><th>30101 bytes</th><th>Candidates</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="wdi-subhead">Player observations <span class="wdi-inline-note">· identity fields only</span></div>' +
       '<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Nickname</th><th>Player UID</th><th>State</th><th>Alliance</th><th>Evidence</th></tr></thead><tbody>' + playerRows + '</tbody></table></div>' +
       '<div class="wdi-subhead">Alliance tags observed <span class="wdi-inline-note">· not full member rosters</span></div>' +
