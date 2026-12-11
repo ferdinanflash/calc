@@ -411,7 +411,7 @@
     var foundryPanel='<section class="wdi-data-section"><h4>Foundry pre-match evidence · signature candidates</h4>'+
       '<p class="wdi-note">Pola byte yang ditemukan pada capture dan berkorelasi dengan angka layar yang kamu berikan. Nilai ditampilkan sebagai kandidat uint16 little-endian, bukan field server terverifikasi. Identitas lawan dan roster tidak disimpulkan.</p>'+
       (foundryCount?'<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Capture</th><th>TCP flow</th><th>Candidate A</th><th>Candidate B</th><th>Validation</th></tr></thead><tbody>'+foundryRows+'</tbody></table></div>':'<div class="wdi-empty">Signature kandidat Foundry belum ditemukan pada capture ini.</div>')+'</section>';
-    root.innerHTML =
+    root.innerHTML = foundryPanel +
       '<div class="wdi-metrics">' +
       '<div class="wdi-metric"><b>' + fmt(totalPackets) + '</b><span>Packets</span></div>' +
       '<div class="wdi-metric"><b>' + fmt(totalFlows) + '</b><span>TCP flows</span></div>' +
