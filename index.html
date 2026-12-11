@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="3475 Tools">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
 <div class="wrap">
@@ -745,19 +745,30 @@
     <div class="modal-box modal-xl wdi-modal">
       <button class="modal-close" onclick="closeModal('wosIntelModal')">×</button>
       <div class="modal-title"><i class="bi bi-activity"></i> WoS Data Intelligence</div>
-      <div class="modal-sub">State 3475 · Local PCAP protocol analyzer · Parser 1.2.0</div>
+      <div class="modal-sub">State 3475 · Local PCAP protocol analyzer · Parser 1.3.0</div>
       <div class="wdi-hero">
         <div><span class="wdi-eyebrow">TRAFFIC RESEARCH / PILOT STATE</span><h3>Protocol Evidence Lab</h3>
         <p>Analisis file PCAP dari PCAPdroid langsung di browser. File capture tidak diunggah ke server.</p></div>
         <span class="wdi-state-mark">3475</span>
       </div>
+      <section class="wdi-data-section wdi-foundry-intro">
+        <h4><i class="bi bi-shield-check"></i> Foundry Pre-Match Intelligence · 11 Dec 2026</h4>
+        <p class="wdi-note">Analisis dua capture 14:19 dan 14:34 menunjukkan respons skor untuk dua Legion. Kandidat angka skor dapat dibandingkan antarcapture. Identitas lawan Legion 1/2 dan roster belum terbukti tersedia pada record yang dianalisis.</p>
+        <div class="wdi-stat-grid">
+          <div class="wdi-stat"><span>Legion 1 · IDN</span><b>92.399</b><small>23 vs 21 players · user analysis</small></div>
+          <div class="wdi-stat"><span>Legion 1 · Opponent</span><b>94.365 → 94.367</b><small>Alliance identity unknown</small></div>
+          <div class="wdi-stat"><span>Legion 2 · IDN</span><b>59.704 → 59.707</b><small>15 vs 15 players · user analysis</small></div>
+          <div class="wdi-stat"><span>Legion 2 · Opponent</span><b>65.072</b><small>Alliance identity unknown</small></div>
+        </div>
+        <p class="wdi-note">Angka di atas adalah ringkasan hasil analisis dua file yang sudah dibahas, bukan hasil ekstraksi otomatis dari file yang diunggah pada sesi ini. Parser hanya menampilkan signature kandidat yang cocok; pemetaan field masih perlu validasi.</p>
+      </section>
       <div class="wdi-upload">
-        <label class="wdi-file" for="wdiFiles"><i class="bi bi-file-earmark-arrow-up"></i><span id="wdiFileLabel">Pilih file PCAP</span></label>
-        <input id="wdiFiles" type="file" accept=".pcap,.cap,application/vnd.tcpdump.pcap" multiple>
+        <label class="wdi-file" for="wdiFiles"><i class="bi bi-file-earmark-arrow-up"></i><span id="wdiFileLabel">Pilih file PCAP / PCAPNG</span></label>
+        <input id="wdiFiles" type="file" accept=".pcap,.cap,.pcapng,application/vnd.tcpdump.pcap,application/x-pcapng" multiple>
         <button type="button" class="mini-btn" id="wdiAnalyze"><i class="bi bi-search"></i> Analyze Capture</button>
         <button type="button" class="mini-btn" id="wdiExport" disabled><i class="bi bi-download"></i> Export JSON</button>
       </div>
-      <div id="wdiStatus" class="wdi-status" role="status" aria-live="polite">Pilih file PCAP klasik untuk memulai analisis.</div>
+      <div id="wdiStatus" class="wdi-status" role="status" aria-live="polite">Pilih satu atau lebih file PCAP/PCAPNG untuk analisis lokal. Port 13321 tetap dikecualikan.</div>
       <div id="wdiResults"><div class="wdi-empty">Belum ada hasil analisis. Kamu dapat memilih kedua capture 11:35 dan 11:41 sekaligus.</div></div>
       <div class="wdi-public-explorer">
         <div class="wdi-public-head">
@@ -933,7 +944,7 @@
 <script defer src="js/hero-skill-data.js?v=1"></script>
 <script defer src="js/hero-formation.js?v=4"></script>
 <script defer src="js/main.js?v=9"></script>
-<script defer src="js/wos-intelligence.js?v=15"></script>
+<script defer src="js/wos-intelligence.js?v=16"></script>
 
 <script>
 if ('serviceWorker' in navigator) {

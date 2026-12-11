@@ -1475,3 +1475,10 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
 .wdi-stat b{display:block;font-size:.8rem;line-height:1.35;color:var(--text);overflow-wrap:anywhere}
 .wdi-data-section .wdi-table{min-width:520px}
 @media(max-width:700px){.wdi-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wdi-api-login>*{flex:1 1 100%}.wdi-api-login .mini-btn{width:100%}}
+
+
+/* Foundry pre-match evidence summary */
+.wdi-foundry-intro{border-color:rgba(45,212,191,.34);background:linear-gradient(145deg,rgba(13,148,136,.11),rgba(255,255,255,.018))}
+.wdi-foundry-intro h4{display:flex;align-items:center;gap:7px}
+.wdi-foundry-intro .wdi-stat small{display:block;margin-top:4px;color:#b9c7d8;font-size:.58rem;line-height:1.4}
+.wdi-foundry-intro .wdi-stat b{font-variant-numeric:tabular-nums}
