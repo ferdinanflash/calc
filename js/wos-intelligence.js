@@ -340,12 +340,12 @@
     });
     var entities = buildEntityObservations(allRecords, allMapObjects);
     return {
-      fileName:file.name, fileSize:file.size, fileSha256:fileSha256,
+      fileName:file.name, fileSize:file.size, fileSha256:fileSha256, captureFormat:parsed.format,
       packets:parsed.packets, tcpFlowCount:parsed.tcpFlowCount,
       targetPackets:parsed.targetPackets, port30101PayloadBytes:parsed.port30101Bytes,
       port30101ServerPayloadBytes:payloadFromServer, port13321PayloadBytes:parsed.port13321Bytes,
       candidateRecordCount:allRecords.length, msgpackFlows:msgpackFlows, scannedOffsets:scanned,
-      fieldCounts:counts, records:allRecords,
+      fieldCounts:counts, records:allRecords, foundryScoreCandidates:foundryCandidates,
       playerObservations:entities.players, allianceObservations:entities.alliances,
       parserVersion:VERSION
     };
