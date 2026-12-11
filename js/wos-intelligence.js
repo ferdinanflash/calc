@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.2.0";
+  var VERSION = "1.3.0";
   var SUPABASE_REST = "https://pwqkpeykjyujhnreleax.supabase.co/rest/v1";
   var SUPABASE_PUBLIC_KEY = "sb_publishable_5A9V83suqFzGiozuwEm5FA_yjk86Jbz";
   var publicPlayers = [], publicPlayerAlliances = [], publicAlliances = [];
@@ -109,53 +109,69 @@
   }
 
   function readPcap(buffer) {
-    var b = new Uint8Array(buffer), v = new DataView(buffer);
-    if (b.length < 24) throw new Error("File terlalu pendek untuk PCAP.");
-    var magic = Array.prototype.slice.call(b, 0, 4).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
-    var le = magic === "d4c3b2a1" || magic === "4d3cb2a1";
-    var supported = ["d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d"];
-    if (supported.indexOf(magic) < 0) {
-      if (magic === "0a0d0d0a") throw new Error("PCAPNG belum didukung pada parser v1. Silakan ekspor sebagai PCAP klasik dari PCAPdroid.");
-      throw new Error("Format file bukan PCAP klasik yang didukung.");
-    }
-    var linkType = u32(v, 20, le), off = 24, packets = 0, flows = Object.create(null);
-    var port30101Bytes = 0, port13321Bytes = 0, targetPackets = 0;
-    while (off + 16 <= b.length) {
-      var incl = u32(v, off + 8, le); off += 16;
-      if (incl > b.length - off) break;
-      var pkt = b.subarray(off, off + incl); off += incl; packets++;
-      var ipOff = linkType === 101 ? 0 : (linkType === 1 ? 14 : -1);
-      if (ipOff < 0 || pkt.length < ipOff + 20) continue;
-      if (linkType === 1) {
-        var ether = (pkt[12] << 8) | pkt[13];
-        while ((ether === 0x8100 || ether === 0x88a8) && ipOff + 4 < pkt.length) {
-          ether = (pkt[ipOff + 2] << 8) | pkt[ipOff + 3]; ipOff += 4;
+    var b=new Uint8Array(buffer),v=new DataView(buffer);
+    if(b.length<24) throw new Error("File terlalu pendek untuk PCAP/PCAPNG.");
+    var packets=[],off=0,format="pcap",packetCount=0;
+    var magic=Array.prototype.slice.call(b,0,4).map(function(x){return x.toString(16).padStart(2,"0");}).join("");
+    var classic=["d4c3b2a1","a1b2c3d4","4d3cb2a1","a1b23c4d"];
+    if(classic.indexOf(magic)>=0){
+      var le=magic==="d4c3b2a1"||magic==="4d3cb2a1",linkType=u32(v,20,le);off=24;
+      while(off+16<=b.length){
+        var incl=u32(v,off+8,le);off+=16;
+        if(incl>b.length-off) throw new Error("Paket PCAP terpotong; file tidak lengkap.");
+        packets.push({data:b.subarray(off,off+incl),linkType:linkType});off+=incl;
+      }
+    }else if(magic==="0a0d0d0a"){
+      format="pcapng";var interfaces=[],sectionLE=true,sections=0;
+      while(off+12<=b.length){
+        var isSection=b[off]===0x0a&&b[off+1]===0x0d&&b[off+2]===0x0d&&b[off+3]===0x0a;
+        if(isSection){
+          if(off+28>b.length) throw new Error("PCAPNG Section Header terpotong.");
+          var bom=[b[off+8],b[off+9],b[off+10],b[off+11]].map(function(x){return x.toString(16).padStart(2,"0");}).join("");
+          if(bom==="4d3c2b1a") sectionLE=true; else if(bom==="1a2b3c4d") sectionLE=false; else throw new Error("Byte-order magic PCAPNG tidak valid.");
+          sections++;interfaces=[];
         }
-        if (ether !== 0x0800) continue;
+        var view=new DataView(buffer,off,b.length-off);
+        var type=isSection?0x0a0d0d0a:u32(view,0,sectionLE),blockLen=u32(view,4,sectionLE);
+        if(blockLen<12||(blockLen&3)!==0||blockLen>b.length-off) throw new Error("Panjang blok PCAPNG tidak valid atau terpotong.");
+        if(u32(view,blockLen-4,sectionLE)!==blockLen) throw new Error("Panjang blok PCAPNG tidak cocok.");
+        if(type===1){
+          if(blockLen<20) throw new Error("Interface Description Block tidak lengkap.");
+          interfaces.push({linkType:u16(view,8,sectionLE)});
+        }else if(type===6||type===2){
+          if(blockLen<32) throw new Error("Packet Block PCAPNG tidak lengkap.");
+          var iface=type===6?u32(view,8,sectionLE):u16(view,8,sectionLE);
+          var capLen=u32(view,20,sectionLE);
+          if(!interfaces[iface]||capLen>blockLen-32) throw new Error("Referensi interface atau panjang paket PCAPNG tidak valid.");
+          packets.push({data:b.subarray(off+28,off+28+capLen),linkType:interfaces[iface].linkType});
+        }
+        off+=blockLen;
       }
-      if ((pkt[ipOff] >> 4) !== 4) continue;
-      var ihl = (pkt[ipOff] & 15) * 4;
-      if (pkt[ipOff + 9] !== 6 || ihl < 20 || pkt.length < ipOff + ihl + 20) continue;
-      var tcpOff = ipOff + ihl, srcPort = (pkt[tcpOff] << 8) | pkt[tcpOff + 1];
-      var dstPort = (pkt[tcpOff + 2] << 8) | pkt[tcpOff + 3];
-      var seq = ((pkt[tcpOff + 4] * 0x1000000) + (pkt[tcpOff + 5] << 16) + (pkt[tcpOff + 6] << 8) + pkt[tcpOff + 7]) >>> 0;
-      var tcpLen = (pkt[tcpOff + 12] >> 4) * 4, payloadOff = tcpOff + tcpLen;
-      if (payloadOff > pkt.length) continue;
-      var payload = pkt.subarray(payloadOff);
-      var key = [pkt[ipOff + 12],pkt[ipOff + 13],pkt[ipOff + 14],pkt[ipOff + 15]].join(".") + ":" + srcPort + ">" +
-        [pkt[ipOff + 16],pkt[ipOff + 17],pkt[ipOff + 18],pkt[ipOff + 19]].join(".") + ":" + dstPort;
-      if (!flows[key]) flows[key] = { key:key, srcPort:srcPort, dstPort:dstPort, segments:[] };
-      if (srcPort === 30101 || dstPort === 30101) {
-        targetPackets++;
-        if (payload.length) port30101Bytes += payload.length;
-        if (payload.length && srcPort === 30101) flows[key].segments.push({ seq:seq, data:payload });
-      } else if (srcPort === 13321 || dstPort === 13321) {
-        if (payload.length) port13321Bytes += payload.length;
-        // Deliberately do not retain or inspect this stream: FPNN capture contains auth/chat.
+      if(!sections) throw new Error("PCAPNG tidak memiliki Section Header yang valid.");
+    }else throw new Error("Format tidak dikenali. Gunakan PCAP atau PCAPNG dari PCAPdroid.");
+    var flows=Object.create(null),port30101Bytes=0,port13321Bytes=0,targetPackets=0;
+    packets.forEach(function(item){
+      var pkt=item.data,linkType=item.linkType;packetCount++;
+      var ipOff=linkType===101?0:(linkType===1?14:-1);
+      if(ipOff<0||pkt.length<ipOff+20)return;
+      if(linkType===1){
+        var ether=(pkt[12]<<8)|pkt[13];
+        while((ether===0x8100||ether===0x88a8||ether===0x9100)&&ipOff+4<pkt.length){ether=(pkt[ipOff+2]<<8)|pkt[ipOff+3];ipOff+=4;}
+        if(ether!==0x0800)return;
       }
-    }
-    return { packets:packets, flows:flows, tcpFlowCount:Object.keys(flows).length,
-      port30101Bytes:port30101Bytes, port13321Bytes:port13321Bytes, targetPackets:targetPackets };
+      if((pkt[ipOff]>>4)!==4)return;
+      var ihl=(pkt[ipOff]&15)*4;
+      if(pkt[ipOff+9]!==6||ihl<20||pkt.length<ipOff+ihl+20)return;
+      var tcpOff=ipOff+ihl,srcPort=(pkt[tcpOff]<<8)|pkt[tcpOff+1],dstPort=(pkt[tcpOff+2]<<8)|pkt[tcpOff+3];
+      var seq=((pkt[tcpOff+4]*0x1000000)+(pkt[tcpOff+5]<<16)+(pkt[tcpOff+6]<<8)+pkt[tcpOff+7])>>>0;
+      var tcpLen=(pkt[tcpOff+12]>>4)*4,payloadOff=tcpOff+tcpLen;if(payloadOff>pkt.length)return;
+      var payload=pkt.subarray(payloadOff);
+      var key=[pkt[ipOff+12],pkt[ipOff+13],pkt[ipOff+14],pkt[ipOff+15]].join(".")+":"+srcPort+">"+[pkt[ipOff+16],pkt[ipOff+17],pkt[ipOff+18],pkt[ipOff+19]].join(".")+":"+dstPort;
+      if(!flows[key])flows[key]={key:key,srcPort:srcPort,dstPort:dstPort,segments:[]};
+      if(srcPort===30101||dstPort===30101){targetPackets++;if(payload.length)port30101Bytes+=payload.length;if(payload.length&&srcPort===30101)flows[key].segments.push({seq:seq,data:payload});}
+      else if(srcPort===13321||dstPort===13321){if(payload.length)port13321Bytes+=payload.length;/* FPNN/auth/chat payload intentionally not retained or inspected. */}
+    });
+    return {format:format,packets:packetCount,flows:flows,tcpFlowCount:Object.keys(flows).length,port30101Bytes:port30101Bytes,port13321Bytes:port13321Bytes,targetPackets:targetPackets};
   }
 
   function reassemble(segments) {
@@ -177,6 +193,21 @@
     var out = new Uint8Array(total), pos = 0;
     chunks.forEach(function (c) { out.set(c, pos); pos += c.length; });
     return out;
+  }
+
+  // Observed signature from the two 11 Dec Foundry captures. Candidate values only:
+  // little-endian uint16 values correlate with the screen figures supplied by the user.
+  // This is not a verified server schema and cannot identify an opposing alliance.
+  function scanFoundryScoreCandidates(stream,flowKey){
+    var out=[],pattern=[0x4c,null,0xe9,0x16,0x54,0x06,0x03,0x20,0x54,0x05,0x0a,0x04,0x31,0x04,0x30,0xfe];
+    for(var i=0;i<=stream.length-pattern.length;i++){
+      var ok=true;for(var j=0;j<pattern.length;j++)if(pattern[j]!==null&&stream[i+j]!==pattern[j]){ok=false;break;}
+      if(!ok)continue;
+      out.push({evidence:"observed_foundry_score_signature",flow:flowKey,stream_offset:i,
+        candidate_values:[stream[i+1]|(stream[i+2]<<8),stream[i+14]|(stream[i+15]<<8)],
+        display_correlation:"user_supplied_two_capture_analysis",schema_status:"unconfirmed_binary_field_mapping"});
+      i+=pattern.length-1;
+    }return out;
   }
 
   function countBytes(haystack, needle) {
@@ -292,7 +323,7 @@
   async function analyzeFile(file) {
     var buffer = await file.arrayBuffer();
     var fileSha256 = await sha256Hex(buffer);
-    var parsed = readPcap(buffer), flows = Object.keys(parsed.flows), allRecords = [], allMapObjects = [], counts = Object.create(null);
+    var parsed = readPcap(buffer), flows = Object.keys(parsed.flows), allRecords = [], allMapObjects = [], counts = Object.create(null), foundryCandidates = [];
     var msgpackFlows = 0, scanned = 0, payloadFromServer = 0;
     flows.forEach(function (key) {
       var flow = parsed.flows[key];
@@ -300,7 +331,7 @@
       var stream = reassemble(flow.segments);
       if (!stream.length) return;
       payloadFromServer += stream.length;
-      var scan = scanBattleMaps(stream);
+      foundryCandidates = foundryCandidates.concat(scanFoundryScoreCandidates(stream, key));\n      var scan = scanBattleMaps(stream);
       if (scan.records.length) msgpackFlows++;
       scanned += scan.scannedOffsets;
       scan.records.forEach(function (r) { allRecords.push(r); });
@@ -373,6 +404,13 @@
       return '<tr><td>' + esc(a.state_id) + '</td><td><b>' + esc(a.alliance_tag) + '</b></td><td>' +
         esc(a.evidence_type) + '</td></tr>';
     }).join("");
+    var foundryRows="",foundryCount=0;
+    results.forEach(function(r){(r.foundryScoreCandidates||[]).forEach(function(x){
+      foundryCount++;foundryRows+='<tr><td>'+esc(r.fileName)+'</td><td>'+esc(x.flow)+'</td><td>'+fmt(x.candidate_values[0])+'</td><td>'+fmt(x.candidate_values[1])+'</td><td>Candidate · schema unconfirmed</td></tr>';
+    });});
+    var foundryPanel='<section class="wdi-data-section"><h4>Foundry pre-match evidence · signature candidates</h4>'+
+      '<p class="wdi-note">Pola byte yang ditemukan pada capture dan berkorelasi dengan angka layar yang kamu berikan. Nilai ditampilkan sebagai kandidat uint16 little-endian, bukan field server terverifikasi. Identitas lawan dan roster tidak disimpulkan.</p>'+
+      (foundryCount?'<div class="wdi-table-wrap"><table class="wdi-table"><thead><tr><th>Capture</th><th>TCP flow</th><th>Candidate A</th><th>Candidate B</th><th>Validation</th></tr></thead><tbody>'+foundryRows+'</tbody></table></div>':'<div class="wdi-empty">Signature kandidat Foundry belum ditemukan pada capture ini.</div>')+'</section>';
     root.innerHTML =
       '<div class="wdi-metrics">' +
       '<div class="wdi-metric"><b>' + fmt(totalPackets) + '</b><span>Packets</span></div>' +
@@ -495,7 +533,7 @@
   async function runAnalysis() {
     var files = getFiles(), status = document.getElementById("wdiStatus");
     var btn = document.getElementById("wdiAnalyze");
-    if (!files.length) { if (status) status.textContent = "Pilih satu atau lebih file .pcap terlebih dahulu."; return; }
+    if (!files.length) { if (status) status.textContent = "Pilih satu atau lebih file .pcap atau .pcapng terlebih dahulu."; return; }
     if (btn) btn.disabled = true;
     if (status) status.textContent = "Menganalisis capture secara lokal…";
     try {
@@ -507,7 +545,7 @@
     } catch (err) {
       if (status) status.textContent = "Gagal membaca capture: " + (err && err.message ? err.message : String(err));
       var root = document.getElementById("wdiResults");
-      if (root) root.innerHTML = '<div class="wdi-empty">Format tidak didukung atau file rusak. Gunakan PCAP klasik dari PCAPdroid.</div>';
+      if (root) root.innerHTML = '<div class="wdi-empty">Format tidak didukung atau file rusak. Gunakan PCAP/PCAPNG yang utuh dari PCAPdroid.</div>';
     } finally { if (btn) btn.disabled = false; }
   }
   function exportResults() {
