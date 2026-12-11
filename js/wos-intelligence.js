@@ -331,7 +331,8 @@
       var stream = reassemble(flow.segments);
       if (!stream.length) return;
       payloadFromServer += stream.length;
-      foundryCandidates = foundryCandidates.concat(scanFoundryScoreCandidates(stream, key));\n      var scan = scanBattleMaps(stream);
+      foundryCandidates = foundryCandidates.concat(scanFoundryScoreCandidates(stream, key));
+      var scan = scanBattleMaps(stream);
       if (scan.records.length) msgpackFlows++;
       scanned += scan.scannedOffsets;
       scan.records.forEach(function (r) { allRecords.push(r); });
