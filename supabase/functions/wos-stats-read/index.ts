@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
         ? payload.player as Record<string, unknown> : {};
       const chiefId = key.startsWith("chief:") ? key.slice(6) : String(player.chief_id ?? player.fid ?? "");
       const heroes = Array.isArray(payload.heroes) ? payload.heroes as Record<string, unknown>[] : [];
-      if (/^\\d{5,12}$/.test(chiefId) && heroes.length) heroesByChiefId.set(chiefId, heroes);
+      if (/^\d{5,12}$/.test(chiefId) && heroes.length) heroesByChiefId.set(chiefId, heroes);
     }
     if (row.resource_type === "state") {
       const state = payload.state && typeof payload.state === "object" ? payload.state as Record<string, unknown> : {};
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
   const personalPowerByChiefId = new Map<string, Record<string, unknown>>();
   for (const r of rowsFor("personal_power_ranks")) {
     const chiefId = String(r.chief_id ?? "").trim();
-    if (!/^\\d{5,12}$/.test(chiefId)) continue;
+    if (!/^\d{5,12}$/.test(chiefId)) continue;
     const expedition = expeditionByChiefId.get(chiefId);
     const profilePlayer = expedition?.player && typeof expedition.player === "object"
       ? expedition.player as Record<string, unknown> : {};
@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
   // Individual /players snapshots provide Personal Power for chiefs who are
   // absent from the Top-100 rank board. Prefer player.power when both exist.
   for (const [chiefId, expedition] of expeditionByChiefId.entries()) {
-    if (!/^\\d{5,12}$/.test(chiefId)) continue;
+    if (!/^\d{5,12}$/.test(chiefId)) continue;
     const profilePlayer = expedition.player && typeof expedition.player === "object"
       ? expedition.player as Record<string, unknown> : {};
     const existing = personalPowerByChiefId.get(chiefId) || {};
