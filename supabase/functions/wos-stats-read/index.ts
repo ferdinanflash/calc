@@ -43,12 +43,21 @@ Deno.serve(async (req: Request) => {
   if (error) return reply(500, { error: "Could not read WoS snapshots", detail: error.message });
 
   const byType = new Map<string, Record<string, unknown>>();
+  const heroesByChiefId = new Map<string, Record<string, unknown>[]>();
   let statePowerGain7d: number | null = null;
   const allianceRows: Record<string, unknown>[] = [];
   const expeditionByChiefId = new Map<string, Record<string, unknown>>();
   // Prime this lookup before mapping alliances: the query sorts alliance rows before player rows.
   for (const row of data || []) {
     const payload = row.payload && typeof row.payload === "object" ? row.payload as Record<string, unknown> : {};
+    if (row.resource_type === "player_heroes" || row.resource_type === "player") {
+      const key = String(row.resource_key || "");
+      const player = payload.player && typeof payload.player === "object"
+        ? payload.player as Record<string, unknown> : {};
+      const chiefId = key.startsWith("chief:") ? key.slice(6) : String(player.chief_id ?? player.fid ?? "");
+      const heroes = Array.isArray(payload.heroes) ? payload.heroes as Record<string, unknown>[] : [];
+      if (/^\\d{5,12}$/.test(chiefId) && heroes.length) heroesByChiefId.set(chiefId, heroes);
+    }
     if (row.resource_type === "state") {
       const state = payload.state && typeof payload.state === "object" ? payload.state as Record<string, unknown> : {};
       const value = Number(state.power_gain_7d);
@@ -221,6 +230,8 @@ Deno.serve(async (req: Request) => {
     alliances: allianceRows.sort((a, b) => String(a.tag).localeCompare(String(b.tag))),
     alliancePower,
     personalPower,
+    heroesByChiefId: Object.fromEntries(heroesByChiefId.entries()),
+    heroesCount: Array.from(heroesByChiefId.values()).reduce((sum, heroes) => sum + heroes.length, 0),
     expeditionByChiefId: Object.fromEntries(Array.from(expeditionByChiefId.entries()).map(([chiefId, payload]) => {
       const troops = Array.isArray(payload.troops) ? payload.troops as Record<string, unknown>[] : [];
       return [chiefId, {
