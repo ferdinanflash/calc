@@ -162,6 +162,8 @@ Deno.serve(async (req: Request) => {
       alliance: (profilePlayer.alliance && typeof profilePlayer.alliance === "object"
         ? ((profilePlayer.alliance as Record<string, unknown>).abbr ?? (profilePlayer.alliance as Record<string, unknown>).name)
         : null) ?? r.alliance_abbr ?? null,
+      furnaceLevel: profilePlayer.furnace_level ?? null,
+      allianceRank: profilePlayer.alliance_rank_label ?? profilePlayer.alliance_rank ?? null,
       power: claims.role === "authenticated" ? power : null,
       powerSource: hasProfilePower ? "player_profile" : "personal_power_ranks",
       avatarUrl: profilePlayer.avatar_url ?? r.avatar_url ?? null,
@@ -198,6 +200,8 @@ Deno.serve(async (req: Request) => {
       alliance: (profilePlayer.alliance && typeof profilePlayer.alliance === "object"
         ? ((profilePlayer.alliance as Record<string, unknown>).abbr ?? (profilePlayer.alliance as Record<string, unknown>).name)
         : null) ?? existing.alliance ?? null,
+      furnaceLevel: profilePlayer.furnace_level ?? existing.furnaceLevel ?? null,
+      allianceRank: profilePlayer.alliance_rank_label ?? profilePlayer.alliance_rank ?? existing.allianceRank ?? null,
       power: claims.role === "authenticated" ? power : null,
       powerSource: hasProfilePower ? "player_profile" : (existing.powerSource ?? "personal_power_ranks"),
       avatarUrl: profilePlayer.avatar_url ?? existing.avatarUrl ?? null,
