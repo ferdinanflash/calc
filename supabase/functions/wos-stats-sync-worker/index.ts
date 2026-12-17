@@ -19,6 +19,11 @@ function resourceUrl(type: string, key: string, stateId: number): string | null 
   if (type === "player" && key === "144877615") {
     return `${base}/players/${encodeURIComponent(key)}?id_type=uid&include=base,heroes,ranks,chief_gear,troops&max_age=3600&wait=25`;
   }
+  if (type === "player_heroes" && key.startsWith("chief:")) {
+    const chiefId = key.slice(6);
+    if (!/^\\d{5,12}$/.test(chiefId)) return null;
+    return `${base}/players/${encodeURIComponent(chiefId)}?id_type=chief_id&include=base,heroes&max_age=3600&wait=25`;
+  }
   if (type === "alliance" && ["ARX", "CAT", "IDN", "VNX", "ZXC"].includes(key)) {
     return `${base}/alliances/${stateId}/${encodeURIComponent(key)}?include=info,roster&max_age=3600&wait=25`;
   }
