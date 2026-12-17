@@ -845,6 +845,8 @@
       await wdiLoadStats();
       if (status) status.textContent = "Selesai. " + result.synced + " sumber utama + " + expedition.synced +
         "/" + expedition.total + " profil Expedition Troops tersimpan." +
+        (result.duplicatePlayersSkipped ? " " + result.duplicatePlayersSkipped + " entri Game ID duplikat lintas aliansi dilewati." : "") +
+        (result.previouslyRegisteredPlayersPreserved ? " " + result.previouslyRegisteredPlayersPreserved + " data pemain lama dipertahankan." : "") +
         (queued ? " " + queued + " sumber utama masih dalam antrean." : "");
     } catch (error) {
       if (status) status.textContent = "Sinkronisasi gagal: " + (error && error.message ? error.message : String(error));
