@@ -264,10 +264,51 @@ Deno.serve(async (req: Request) => {
   });
   if (saveError) return reply(500, { error: "Whiteout Stats data fetched but database save failed", detail: saveError.message });
 
+  // Queue one Heroes profile lookup per canonical TAL Game ID. The provider
+  // charges per player, so the worker processes these gradually under its rate limit.
+  const heroChiefIds = new Set<string>();
+  for (const [tag, payload] of allianceProtection.payloads.entries()) {
+    const members = payload && typeof payload === "object" && Array.isArray((payload as Record<string, unknown>).members)
+      ? (payload as Record<string, unknown>).members as Record<string, unknown>[] : [];
+    for (const member of members) {
+      const chiefId = String(member.chief_id ?? member.fid ?? "").trim();
+      if (/^\\d{5,12}$/.test(chiefId)) heroChiefIds.add(chiefId);
+    }
+  }
+  let heroesQueued = 0;
+  if (heroChiefIds.size) {
+    const ids = [...heroChiefIds];
+    const { data: existingHeroes, error: heroReadError } = await admin.from("wos_stats_api_snapshots")
+      .select("resource_key,synced_at")
+      .eq("state_id", stateId).eq("resource_type", "player_heroes").in("resource_key", ids.map(id => "chief:" + id));
+    if (heroReadError) return reply(500, { error: "Could not inspect saved Heroes profiles", detail: heroReadError.message });
+    const freshBefore = Date.now() - 2 * 60 * 60 * 1000;
+    const savedAt = new Map((existingHeroes || []).map((row: Record<string, unknown>) =>
+      [String(row.resource_key), Date.parse(String(row.synced_at || ""))]));
+    const pendingIds = ids.filter(id => {
+      const timestamp = savedAt.get("chief:" + id);
+      return !Number.isFinite(timestamp) || Number(timestamp) < freshBefore;
+    });
+    if (pendingIds.length) {
+      const jobs = pendingIds.map(id => ({
+        state_id: stateId, resource_type: "player_heroes", resource_key: "chief:" + id,
+        status: "queued", attempts: 0, next_attempt_at: new Date().toISOString(),
+        last_status: null, last_error: null, updated_at: new Date().toISOString(),
+      }));
+      const { error: queueError } = await admin.from("wos_stats_sync_queue").upsert(jobs, {
+        onConflict: "state_id,resource_type,resource_key", ignoreDuplicates: true,
+      });
+      if (queueError) return reply(500, { error: "Heroes profiles could not be queued", detail: queueError.message });
+      heroesQueued = pendingIds.length;
+    }
+  }
+
   return reply(200, {
     ok: true,
     stateId,
     synced: rows.length,
+    heroesDetected: heroChiefIds.size,
+    heroesQueued,
     duplicatePlayersSkipped: allianceProtection.skipped,
     previouslyRegisteredPlayersPreserved: allianceProtection.preserved,
     partial: failures.length > 0,
