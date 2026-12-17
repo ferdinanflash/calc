@@ -67,7 +67,25 @@ async function protectAllianceRosters(
     }
   };
 
-  // Existing snapshots establish ownership before any newly fetched roster is considered.
+  // TAL's existing roster is the canonical first-registration source.
+  // Oldest created_at wins when legacy data already contains the same Game ID twice.
+  const { data: talRoster, error: talRosterError } = await admin.from("troops_power")
+    .select("game_id,alliance,nickname,created_at,id")
+    .not("game_id", "is", null)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (talRosterError) throw new Error("Could not inspect existing TAL player registrations: " + talRosterError.message);
+  for (const row of talRoster || []) {
+    const id = String(row.game_id ?? "").trim();
+    const tag = String(row.alliance ?? "");
+    if (!/^\\d{5,12}$/.test(id) || !ALLIANCE_TAGS.includes(tag as typeof ALLIANCE_TAGS[number]) || candidateById.has(id)) continue;
+    candidateById.set(id, {
+      state_id: stateId, chief_id: id, alliance_tag: tag,
+      nickname: typeof row.nickname === "string" ? row.nickname : null,
+    });
+  }
+
+  // Existing snapshots establish ownership after TAL's canonical first-registration records.
   for (const tag of ALLIANCE_TAGS) addCandidates(tag, savedByTag.get(tag)?.members);
   const incomingByTag = new Map<string, Record<string, unknown>>();
   for (const item of incoming) {
