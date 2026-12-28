@@ -21,7 +21,7 @@
  };
  const portraitMarkup=(h,detail=false)=>{
   const cls=detail?'hh-detail-portrait':'hh-portrait';
-  return '<span class="'+cls+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+portrait(h)+'" alt="'+h.name.replace(/"/g,'&quot;')+'" onerror="this.onerror=null;this.parentElement.classList.add(\'is-missing\');this.remove()"></span>';
+  return '<span class="'+cls+'"><img loading="lazy" decoding="async" referrerpolicy="strict-origin-when-cross-origin" src="'+portrait(h)+'" alt="'+h.name.replace(/"/g,'&quot;')+'" onerror="this.onerror=null;this.parentElement.classList.add(\'is-missing\');this.remove()"></span>';
  };
  const state={selected:null};
  const filtered=()=>{
