@@ -1,7 +1,7 @@
 /* Whiteout Survival 3475 Tools — Service Worker
  * Cache version: bump CACHE_VERSION when you deploy new assets.
  */
-const CACHE_VERSION = 'v98-svs-material-points';
+const CACHE_VERSION = 'v99-svs-charm-icons';
 const CACHE_NAME = `wos-3475-${CACHE_VERSION}`;
 
 // Core shell + assets needed offline
@@ -33,7 +33,7 @@ const PRECACHE = [
   './js/charms.js?v=9',
   './js/hero-gear.js?v=9',
   './js/chief-gear.js?v=9',
-  './js/svs.js?v=10',
+  './js/svs.js?v=11',
   './js/rfc.js?v=9',
   './js/halloween-candy.js?v=1',
   './js/mia-fortune.js?v=6',
