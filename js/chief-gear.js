@@ -142,14 +142,15 @@ function calcGearDB(){
  if(exNote)exNote.innerHTML=unlocked?'<i class="bi bi-check-circle-fill"></i> Exchange unlocked (at least one piece is Gold T2 3★ or higher).':'<i class="bi bi-lock-fill"></i> Not unlocked yet — upgrade one piece to Gold T2 3★ (current) to unlock Enhancement Material Exchange. The exchange rates below are not yet applicable.';
  const need=CG_MATS.map(([k,ic,nm])=>statCard(fmt(tot[k]),`${ic} ${nm}`)).join('');
  const gap=CG_MATS.map(([k,ic,nm])=>{const left=Math.max(0,tot[k]-avail[k]);return statCard(fmt(left),`${ic} ${nm}${avail[k]>0?' · available '+fmt(avail[k]):''}`,left===0?'ok':'warn');}).join('');
- const types=Object.entries(byType).map(([tp,v])=>`<h4>${troopIcon(tp)} ${tp}</h4><div class="result-grid">${CG_MATS.map(([k,ic,nm])=>statCard(fmt(v[k]),`${ic} ${nm}`)).join('')}${statCard(fmt(v.svs*G.svsPerScore*svsMult),'<i class="bi bi-trophy-fill"></i> SvS')}</div>`).join('');
+ const fmtSvs=n=>Math.round(Number(n)||0).toLocaleString('id-ID');
+ const types=Object.entries(byType).map(([tp,v])=>`<h4>${troopIcon(tp)} ${tp}</h4><div class="result-grid">${CG_MATS.map(([k,ic,nm])=>statCard(fmt(v[k]),`${ic} ${nm}`)).join('')}${statCard(fmtSvs(v.svs*G.svsPerScore*svsMult),'<i class="bi bi-trophy-fill"></i> SvS')}</div>`).join('');
  const svsPts=tot.svs*G.svsPerScore*svsMult;
  const el=document.getElementById('cgSummary');
  if(el)el.innerHTML=`<h4>Total Materials Required</h4><div class="result-grid">${need}</div>
   <h4>Still Needed (After Available Resources)</h4><div class="result-grid">${gap}</div>
   <h4>By Troop Type</h4>${types}`;
  const gains=document.getElementById('cgGains');
- if(gains)gains.innerHTML=statCard('+'+fmt(power),'<i class="bi bi-lightning-charge-fill"></i> Power Gain')+statCard(fmt(svsPts),'<i class="bi bi-trophy-fill"></i> SvS/KoI Points')+statCard(`+${statFrom.toFixed(2)}% → +${statTo.toFixed(2)}%`,`<i class="bi bi-graph-up-arrow"></i> Stat Bonus (+${(statTo-statFrom).toFixed(2)}%)`)+statCard('+'+fmt(deploy),'<i class="bi bi-people"></i> Deploy Capacity');
+ if(gains)gains.innerHTML=statCard('+'+fmt(power),'<i class="bi bi-lightning-charge-fill"></i> Power Gain')+statCard(fmtSvs(svsPts),'<i class="bi bi-trophy-fill"></i> SvS/KoI Points')+statCard(`+${statFrom.toFixed(2)}% → +${statTo.toFixed(2)}%`,`<i class="bi bi-graph-up-arrow"></i> Stat Bonus (+${(statTo-statFrom).toFixed(2)}%)`)+statCard('+'+fmt(deploy),'<i class="bi bi-people"></i> Deploy Capacity');
  // Efficiency advisor: power per material for each piece's next step
  const adv=pieces.map((p,i)=>{const c=cgState.cur[i];if(c>=cgState.tar[i]||c>=L.length-1)return null;const n=L[c+1],mats=n.alloy+n.solution+n.plans+n.amber,gain=n.power-L[c].power;return{p,next:n.name,gain,ratio:mats?gain/mats:0};}).filter(Boolean).sort((a,b)=>b.ratio-a.ratio);
  const ad=document.getElementById('cgAdvisor');
