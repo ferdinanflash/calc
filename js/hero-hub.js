@@ -28,10 +28,38 @@
   const q=$('hhSearch').value.trim().toLowerCase(),g=$('hhGeneration').value,c=$('hhClass').value,r=$('hhRarity').value;
   return heroes.filter(h=>(!q||h.name.toLowerCase().includes(q))&&(g==='all'||String(h.gen)===g)&&(c==='all'||h.type===c)&&(r==='all'||h.rarity===r));
  };
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const keyName=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const wikiSlug=h=>({'Walis Bokan':'walis-bokan','Ling Shuang':'ling-shuang','Seo-yoon':'seo-yoon'}[h.name]||slug(h.name));
+ const skillRecord=h=>{
+  const all=window.HERO_SKILL_DATA?.heroes||[];
+  const aliases={'walisbokan':'lumakbokan','lingshuang':'lingxue'};
+  const key=aliases[keyName(h.name)]||keyName(h.name);
+  return all.find(x=>(aliases[keyName(x.name)]||keyName(x.name))===key)||null;
+ };
+ const skillMarkup=skills=>{
+  if(!skills?.length)return '<p class="hh-empty">Skill details are not yet included in the local dataset. Use the complete hero wiki for this profile.</p>';
+  return skills.map((s,i)=>{
+   const levels=s.levels||[];
+   const levelText=levels.map(v=>{
+    const effects=(v.effects||[]).map(e=>esc(e.name)+': '+esc(e.amount)+(e.unit==='percent'?'%':(' '+esc(e.unit||'')))).join(' · ');
+    return '<span class="hh-level"><b>Lv.'+esc(v.level)+'</b><small>'+ (v.starRequired?'★ '+esc(v.starRequired)+' required':'')+'</small><span>'+effects+'</span></span>';
+   }).join('');
+   return '<article class="hh-skill"><div class="hh-skill-head"><b>'+esc(s.name)+'</b><small>Expedition skill '+(i+1)+'</small></div><p>'+esc(s.description||'')+'</p><div class="hh-levels">'+levelText+'</div></article>';
+  }).join('');
+ };
  const detail=h=>{
   state.selected=h;
   const el=$('hhDetail');el.hidden=false;
-  el.innerHTML=portraitMarkup(h,true)+'<div><strong>'+h.name+'</strong><p>Generation '+(h.gen!==null?'Gen '+h.gen:'Classic')+' · '+h.type+' · '+h.rarity+'</p><p>Portrait from the WoSTools hero image library.</p></div>';
+  const record=skillRecord(h);
+  const wiki='https://wostools.net/wiki/heroes/'+wikiSlug(h);
+  const exp=record?.expedition;
+  el.innerHTML='<div class="hh-profile-head">'+portraitMarkup(h,true)+'<div class="hh-profile-title"><strong>'+esc(h.name)+'</strong><p>Gen '+esc(h.gen)+' · '+esc(h.type)+' · '+esc(h.rarity)+'</p><a href="'+wiki+'" target="_blank" rel="noopener noreferrer">Open complete WoSTools profile ↗</a></div></div>'+
+   '<section class="hh-profile-section"><h4>Expedition base stats</h4>'+
+   (exp?'<div class="hh-stat-grid"><div><small>Attack</small><b>'+esc(exp.attack)+'%</b></div><div><small>Defense</small><b>'+esc(exp.defense)+'%</b></div></div>':'<p class="hh-empty">Expedition stats are not available in the local dataset.</p>')+
+   '<p class="hh-note">Values from the local community dataset. Exploration base stats and special stats are available in the full WoSTools profile.</p></section>'+
+   '<section class="hh-profile-section"><h4>Expedition skills</h4>'+skillMarkup(record?.skills)+'</section>'+
+   '<section class="hh-profile-section hh-wiki-link"><a href="'+wiki+'" target="_blank" rel="noopener noreferrer">View all stats, Exploration skills, Expedition skills and Exclusive Gear on WoSTools ↗</a></section>';
   $('hhGrid').querySelectorAll('.hh-card').forEach(x=>x.classList.toggle('active',x.dataset.name===h.name));
  };
  const render=()=>{
