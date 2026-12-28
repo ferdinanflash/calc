@@ -7,9 +7,9 @@
  const DATASET_IMAGE_BASE='https://raw.githubusercontent.com/chiefpansancolt/whiteout-survival-data/main';
  const folderOverrides={'Ling Shuang':'LingXue','Walis Bokan':'LumakBokan','Seo-yoon':'SeoYoon'};
  const latestPortraits={
-  Balor:'https://gacha-data.com/assets/img/whiteout-survival/ds/_roster/hero_bustpic_50068.webp',
-  Luca:'https://gacha-data.com/assets/img/whiteout-survival/ds/_roster/hero_bustpic_50069.webp',
-  Aurora:'https://gacha-data.com/assets/img/whiteout-survival/ds/_roster/hero_bustpic_50070.webp'
+  Balor:'https://wostools.net/images/heroes/balor.webp',
+  Luca:'https://wostools.net/images/heroes/luca.webp',
+  Aurora:'https://wostools.net/images/heroes/aurora.webp'
  };
  const portrait=h=>{
   if(latestPortraits[h.name])return latestPortraits[h.name];
