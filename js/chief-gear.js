@@ -142,7 +142,7 @@ function calcGearDB(){
  if(exNote)exNote.innerHTML=unlocked?'<i class="bi bi-check-circle-fill"></i> Exchange unlocked (at least one piece is Gold T2 3★ or higher).':'<i class="bi bi-lock-fill"></i> Not unlocked yet — upgrade one piece to Gold T2 3★ (current) to unlock Enhancement Material Exchange. The exchange rates below are not yet applicable.';
  const need=CG_MATS.map(([k,ic,nm])=>statCard(fmt(tot[k]),`${ic} ${nm}`)).join('');
  const gap=CG_MATS.map(([k,ic,nm])=>{const left=Math.max(0,tot[k]-avail[k]);return statCard(fmt(left),`${ic} ${nm}${avail[k]>0?' · available '+fmt(avail[k]):''}`,left===0?'ok':'warn');}).join('');
- const fmtSvs=n=>Math.round(Number(n)||0).toLocaleString('id-ID');
+ const fmtSvs=n=>{const pts=(Number(n)||0)*1000;return (pts/1e6).toFixed(2).replace('.',',')+'M';};
  const types=Object.entries(byType).map(([tp,v])=>`<h4>${troopIcon(tp)} ${tp}</h4><div class="result-grid">${CG_MATS.map(([k,ic,nm])=>statCard(fmt(v[k]),`${ic} ${nm}`)).join('')}${statCard(fmtSvs(v.svs*G.svsPerScore*svsMult),'<i class="bi bi-trophy-fill"></i> SvS')}</div>`).join('');
  const svsPts=tot.svs*G.svsPerScore*svsMult;
  const el=document.getElementById('cgSummary');
