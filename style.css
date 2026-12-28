@@ -1488,3 +1488,30 @@ body.modal-open .wrap :not(.modal):not(.modal *)::after{
 .wdi-foundry-intro h4{display:flex;align-items:center;gap:7px}
 .wdi-foundry-intro .wdi-stat small{display:block;margin-top:4px;color:#b9c7d8;font-size:.58rem;line-height:1.4}
 .wdi-foundry-intro .wdi-stat b{font-variant-numeric:tabular-nums}
+
+/* Hero Hub expanded profile */
+.hh-detail{display:block;max-height:55vh;overflow:auto;overscroll-behavior:contain}
+.hh-profile-head{display:flex;gap:14px;align-items:center}
+.hh-profile-title{min-width:0}
+.hh-profile-title strong{font-size:1.15rem}
+.hh-profile-title a,.hh-wiki-link a{color:var(--accent);font-size:.78rem;text-decoration:none}
+.hh-profile-section{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.hh-profile-section h4{margin:0 0 9px;font-size:.9rem}
+.hh-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hh-stat-grid>div{padding:10px;border:1px solid var(--border);border-radius:9px;background:rgba(255,255,255,.025)}
+.hh-stat-grid small,.hh-stat-grid b{display:block}
+.hh-stat-grid small,.hh-note,.hh-empty{font-size:.72rem;color:var(--muted)}
+.hh-stat-grid b{font-size:1rem;margin-top:3px}
+.hh-skill{padding:10px 0;border-top:1px solid var(--border)}
+.hh-skill:first-child{border-top:0}
+.hh-skill-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.hh-skill-head b{font-size:.8rem}
+.hh-skill-head small{font-size:.65rem;color:var(--muted)}
+.hh-skill p{font-size:.73rem;line-height:1.45;color:var(--muted);margin:6px 0}
+.hh-levels{display:grid;gap:5px}
+.hh-level{display:grid;grid-template-columns:42px 65px 1fr;gap:6px;align-items:center;font-size:.67rem}
+.hh-level small{color:var(--muted)}
+.hh-level span{overflow-wrap:anywhere}
+.hh-note{line-height:1.4;margin:8px 0 0}
+.hh-wiki-link{padding-bottom:4px}
+@media(max-width:520px){.hh-detail{max-height:58vh}.hh-level{grid-template-columns:36px 54px 1fr;font-size:.62rem}.hh-skill p{font-size:.7rem}}
