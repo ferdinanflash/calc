@@ -1,5 +1,8 @@
 // Icon in front of SvS task names (resources, Fire Crystal items, speedups).
 const SVS_ICON_RULES=[
+  [/^Charm Guide/,'charms/material-guide'],
+  [/^Charm Design/,'charms/material-design'],
+  [/^Charm Secret/,'charms/material-secrets'],
   [/^Refined Fire Crystal/,'resources/refined-fire-crystal'],
   [/^Fire Crystal Shard/,'resources/fire-crystal-shard'],
   [/^Fire Crystal/,'resources/fire-crystal'],
