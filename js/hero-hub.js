@@ -21,7 +21,10 @@
  };
  const portraitMarkup=(h,detail=false)=>{
   const cls=detail?'hh-detail-portrait':'hh-portrait';
-  return '<span class="'+cls+'"><img loading="lazy" decoding="async" referrerpolicy="strict-origin-when-cross-origin" src="'+portrait(h)+'" alt="'+h.name.replace(/"/g,'&quot;')+'" onerror="this.onerror=null;this.parentElement.classList.add(\'is-missing\');this.remove()"></span>';
+  const src=portrait(h);
+  // Retry through image proxies when the source host rejects direct hotlink requests.
+  const onerror="if(!this.dataset.proxyStep){this.dataset.proxyStep='1';this.referrerPolicy='no-referrer';this.src='https://wsrv.nl/?url='+encodeURIComponent(this.dataset.original);return;}if(this.dataset.proxyStep==='1'){this.dataset.proxyStep='2';this.src='https://images.weserv.nl/?url='+encodeURIComponent(this.dataset.original);return;}this.onerror=null;this.parentElement.classList.add('is-missing');this.remove();";
+  return '<span class="'+cls+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" data-original="'+src+'" src="'+src+'" alt="'+h.name.replace(/"/g,'&quot;')+'" onerror="'+onerror+'"></span>';
  };
  const state={selected:null};
  const filtered=()=>{
