@@ -19,15 +19,14 @@ function svsTaskLabel(name){
 // SvS Prep Phase Calculator
 
 // ---------- SvS PREP PHASE CALCULATOR ----------
-// Point values, per-day tiering (high/medium/low) and activity list verified
-// against community SvS prep guides and
-// SvS calculator references (checked 2026-09-28; source data
-// dated October 2025). Item shape: [label, pointsPerUnit, unitType, tier?]
-// tier is 'high' | 'medium' | 'low' | undefined (undefined = no fixed rate,
-// e.g. troop training/promotion which depend on tier — use Import instead).
+// Point values aligned with WoSTools SvS Prep Phase Calculator and its December 2026
+// material-based scoring update (checked 2026-12-28).
+// Item shape: [label, pointsPerUnit, unitType, tier?].
 const SVS_DAYS=[
  {name:'Day 1',theme:'City Construction',items:[
-  ['Chief Charm Score',70,'score','high'],
+  ['Charm Guide',2800,'count','high'],
+  ['Charm Design',2800,'count','high'],
+  ['Charm Secret',90000,'count','high'],
   ['Fire Crystal (Building)',2000,'count','high'],
   ['Refined Fire Crystal (Building)',30000,'count','high'],
   ['Construction Speedup (1m)',30,'minutes','high'],
@@ -56,7 +55,9 @@ const SVS_DAYS=[
   ['Refined Fire Crystal (Building)',30000,'count','medium']
  ]},
  {name:'Day 3',theme:'Beast Slay',items:[
-  ['Chief Charm Score',70,'score','high'],
+  ['Charm Guide',2800,'count','high'],
+  ['Charm Design',2800,'count','high'],
+  ['Charm Secret',90000,'count','high'],
   ['Polar Terror Rally Kill',30000,'count','high'],
   ['Pet Advancement Score',50,'score','high'],
   ['Advanced Wild Mark (Pet Refine)',15000,'count','high'],
@@ -74,7 +75,9 @@ const SVS_DAYS=[
   ['Mythic Hero Shard',3040,'count','medium']
  ]},
  {name:'Day 4',theme:'Hero Development',items:[
-  ['Chief Charm Score',70,'score','high'],
+  ['Charm Guide',2800,'count','high'],
+  ['Charm Design',2800,'count','high'],
+  ['Charm Secret',90000,'count','high'],
   ['Hero Gear Essence Stone',4000,'count','high'],
   ['Hero Gear Widget',8000,'count','high'],
   ['Mithril',144000,'count','high'],
@@ -85,7 +88,10 @@ const SVS_DAYS=[
   ['Pet Advancement Score',50,'score','high'],
   ['Advanced Wild Mark (Pet Refine)',15000,'count','high'],
   ['Common Wild Mark (Pet Refine)',1150,'count','high'],
-  ['Chief Gear Score',36,'score','high'],
+  ['Design Plan (Chief Gear)',1440,'count','high'],
+  ['Polishing Solution (Chief Gear)',288,'count','high'],
+  ['Hardened Alloy (per 50)',144,'count','high'],
+  ['Lunar Amber (Chief Gear)',14400,'count','high'],
   ['Hero Gear Essence Stone',4000,'count','high'],
   ['Hero Gear Widget',8000,'count','high'],
   ['Mithril',144000,'count','high'],
@@ -144,11 +150,11 @@ function svsImport(type){
    const q=Number(document.getElementById('dbTroopQty')?.value)||0; const mode=document.getElementById('dbTroopMode')?.value||'train'; const tk=document.getElementById('dbTroopTier')?.value||'T1'; const fk=document.getElementById('dbTroopFrom')?.value||tk; const troopType=document.getElementById('dbTroopType')?.value||'Infantry'; const fromFc=Number(document.getElementById('dbTroopFromFc')?.value)||0; const targetFc=Number(document.getElementById('dbTroopTargetFc')?.value)||0; const valid=mode!=='promote'||Object.keys(WOS_DB.troops).indexOf(fk)<Object.keys(WOS_DB.troops).indexOf(tk); const pts=valid?q*troopPointsPer(mode,fk,tk,troopType,fromFc,targetFc).svs:0; const idx=SVS_DAYS[3].items.findIndex(x=>x[0]===(mode==='promote'?'Troop Promotion':'Troop Training')); if(idx>=0)svsValues[3][idx]+=pts; added+=pts;
  }
  if(type==='charm'||type==='all'){
-   ensureCharmVals(); const score=calcCharmTotals().totals.score; const pts=score*WOS_DB.charmRules.pointsPerScore; const idx=SVS_DAYS[3].items.findIndex(x=>x[0]==='Chief Charm Score');if(idx>=0)svsValues[3][idx]+=score;added+=pts;
+   ensureCharmVals(); const ct=calcCharmTotals().totals; const charmRows=[['Charm Guide',ct.guides],['Charm Design',ct.designs],['Charm Secret',ct.secrets]]; for(const row of charmRows){const idx=SVS_DAYS[3].items.findIndex(x=>x[0]===row[0]);if(idx>=0)svsValues[3][idx]+=row[1];} added+=ct.guides*2800+ct.designs*2800+ct.secrets*90000;
  }
  if(type==='gear'||type==='all'){
-   let score=0; if(typeof cgState!=='undefined')cgState.cur.forEach((c,k)=>{score+=cgCost(c,Math.max(cgState.tar[k],c)).svs;});
-   const per=WOS_DB.chiefGear.svsPerScore||36; const idx=SVS_DAYS[4].items.findIndex(x=>x[0]==='Chief Gear Score');if(idx>=0)svsValues[4][idx]+=score;added+=score*per;
+   const mats={alloy:0,solution:0,plans:0,amber:0}; if(typeof cgState!=='undefined'){for(let k=0;k<cgState.cur.length;k++){const c=cgState.cur[k],cost=cgCost(c,Math.max(cgState.tar[k],c));for(const key of Object.keys(mats))mats[key]+=Number(cost[key])||0;}}
+   const gearRows=[['Design Plan (Chief Gear)',mats.plans,1440],['Polishing Solution (Chief Gear)',mats.solution,288],['Hardened Alloy (per 50)',mats.alloy/50,144],['Lunar Amber (Chief Gear)',mats.amber,14400]]; for(const row of gearRows){const idx=SVS_DAYS[4].items.findIndex(x=>x[0]===row[0]);if(idx>=0)svsValues[4][idx]+=row[1];added+=row[1]*row[2];}
  }
  if(type==='war'||type==='all'){
    const wa=window._warAcademyTotals||{shards:0}; const shards=Number(wa.shards)||0; const idx=SVS_DAYS[1].items.findIndex(x=>x[0].includes('Fire Crystal Shard'));if(idx>=0)svsValues[1][idx]+=shards;added+=shards*1000;
